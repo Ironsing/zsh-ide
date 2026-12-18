@@ -5,10 +5,11 @@
 
 use std::collections::HashMap;
 
-use tower_lsp_server::ls_types::{DocumentSymbol, FoldingRange, Uri};
+use tower_lsp_server::ls_types::{DocumentSymbol, FoldingRange, Location, Position, Uri};
 use tree_sitter::{Node, Tree, TreeCursor};
 
 use crate::folding::FoldingAnalyzer;
+use crate::references::{ImportGraph, ReferenceAnalyzer, ReferenceResolver};
 use crate::symbols::SymbolAnalyzer;
 
 /// An analysis that is fed the nodes of one document's tree, in document order.
@@ -25,30 +26,56 @@ pub trait Analyzer {
 struct DocumentAnalyses {
     folding: FoldingAnalyzer,
     symbols: SymbolAnalyzer,
+    references: ReferenceAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
 #[derive(Debug, Default)]
 pub struct AnalysisStore {
     documents: HashMap<Uri, DocumentAnalyses>,
+
+    /// Cross-document reference resolution.
+    resolver: ReferenceResolver,
 }
 
 impl AnalysisStore {
-    /// Runs every analysis over `tree`.
-    pub fn analyze(&mut self, uri: &Uri, tree: &Tree, text: &str) {
+    /// Runs every analysis over `tree` and returns import targets that still
+    /// need to be analyzed.
+    pub fn analyze(&mut self, uri: &Uri, tree: &Tree, text: &str) -> Vec<Uri> {
         let analyses = self.documents.entry(uri.clone()).or_default();
 
-        let mut analyzers: [&mut dyn Analyzer; 2] = [&mut analyses.folding, &mut analyses.symbols];
-        for analyzer in analyzers.iter_mut() {
-            analyzer.reset();
+        {
+            let mut analyzers: [&mut dyn Analyzer; 3] = [
+                &mut analyses.folding,
+                &mut analyses.symbols,
+                &mut analyses.references,
+            ];
+            for analyzer in analyzers.iter_mut() {
+                analyzer.reset();
+            }
+
+            run(tree, text, &mut analyzers);
         }
 
-        run(tree, text, &mut analyzers);
+        analyses.references.finish(uri);
+        self.resolver.update(uri, analyses.references.results())
     }
 
-    /// Closes a document, removing it from the store.
-    pub fn close(&mut self, uri: &Uri) {
+    /// Closes a document, removing it from the store and returning import
+    /// targets that still need to be analyzed.
+    pub fn close(&mut self, uri: &Uri) -> Vec<Uri> {
         self.documents.remove(uri);
+        self.resolver.remove(uri)
+    }
+
+    /// Returns whether `uri` has been analyzed.
+    pub fn is_analyzed(&self, uri: &Uri) -> bool {
+        self.documents.contains_key(uri)
+    }
+
+    /// The directed import graph maintained by reference resolution.
+    pub fn import_graph(&self) -> &ImportGraph {
+        self.resolver.graph()
     }
 
     /// The folding ranges found for `uri`.
@@ -63,6 +90,17 @@ impl AnalysisStore {
         self.documents
             .get(uri)
             .map(|analyses| analyses.symbols.symbols())
+    }
+
+    /// The resolved reference locations for the item at `position` in `uri`.
+    pub fn references_at(
+        &self,
+        uri: &Uri,
+        position: Position,
+        include_declaration: bool,
+    ) -> Option<Vec<Location>> {
+        self.resolver
+            .references_at(uri, position, include_declaration)
     }
 }
 
@@ -158,12 +196,58 @@ mod tests {
     }
 
     #[test]
+    fn analyze_records_references() {
+        let text = "FOO=1\necho $FOO\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let references = store
+            .references_at(
+                &uri,
+                Position {
+                    line: 1,
+                    character: 6,
+                },
+                true,
+            )
+            .expect("references recorded");
+        assert_eq!(references.len(), 2);
+        assert_eq!(
+            references[0].range.start,
+            Position {
+                line: 0,
+                character: 0,
+            }
+        );
+        assert_eq!(
+            references[1].range.start,
+            Position {
+                line: 1,
+                character: 6,
+            }
+        );
+    }
+
+    #[test]
     fn unanalyzed_document_has_no_results() {
         let store = AnalysisStore::default();
         let uri = uri("/tmp/missing.zsh");
 
         assert!(store.symbols(&uri).is_none());
         assert!(store.folding_ranges(&uri).is_none());
+        assert!(
+            store
+                .references_at(
+                    &uri,
+                    Position {
+                        line: 0,
+                        character: 0,
+                    },
+                    false,
+                )
+                .is_none()
+        );
     }
 
     #[test]
@@ -172,8 +256,27 @@ mod tests {
         let uri = uri("/tmp/a.zsh");
         store.analyze(&uri, &parse("FIRST=1\n"), "FIRST=1\n");
 
-        store.close(&uri);
+        let _ = store.close(&uri);
 
         assert!(store.symbols(&uri).is_none());
+    }
+
+    #[test]
+    fn close_returns_missing_imports_from_remaining_documents() {
+        let mut store = AnalysisStore::default();
+        let main_uri = uri("/tmp/main.zsh");
+        let lib_uri = uri("/tmp/lib.zsh");
+        store.analyze(
+            &main_uri,
+            &parse("source ./lib.zsh\n"),
+            "source ./lib.zsh\n",
+        );
+        store.analyze(
+            &lib_uri,
+            &parse("from_lib() { :; }\n"),
+            "from_lib() { :; }\n",
+        );
+
+        assert_eq!(store.close(&lib_uri), [lib_uri]);
     }
 }

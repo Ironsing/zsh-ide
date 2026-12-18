@@ -1,4 +1,5 @@
 //! Computes folding ranges for a parsed zsh document.
+//!
 //! Any node whose kind appears in [`FOLDABLE_NODE_KINDS`] becomes a foldable
 //! region spanning that node's first to last line.
 

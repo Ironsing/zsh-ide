@@ -1,8 +1,11 @@
 mod analysis;
 mod documents;
 mod folding;
+mod references;
 mod server;
 mod symbols;
+mod syntax;
+mod workspace;
 
 use tower_lsp_server::{LspService, Server as LspServer};
 
@@ -13,6 +16,6 @@ async fn main() {
     let stdin = tokio::io::stdin();
     let stdout = tokio::io::stdout();
 
-    let (service, socket) = LspService::new(|_client| Server::new());
+    let (service, socket) = LspService::new(Server::with_client);
     LspServer::new(stdin, stdout, socket).serve(service).await;
 }

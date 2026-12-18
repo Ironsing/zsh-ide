@@ -1,61 +1,119 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{RwLock, RwLockWriteGuard};
 
-use tower_lsp_server::LanguageServer;
 use tower_lsp_server::jsonrpc::Result;
 use tower_lsp_server::ls_types::{
-    DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    DocumentSymbolParams, DocumentSymbolResponse, FoldingRange, FoldingRangeParams,
-    FoldingRangeProviderCapability, InitializeParams, InitializeResult, OneOf, ServerCapabilities,
-    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
+    DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
+    DidChangeWatchedFilesRegistrationOptions, DidChangeWorkspaceFoldersParams,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentSymbolParams,
+    DocumentSymbolResponse, FileSystemWatcher, FoldingRange, FoldingRangeParams,
+    FoldingRangeProviderCapability, GlobPattern, InitializeParams, InitializeResult,
+    InitializedParams, Location, OneOf, ReferenceParams, Registration, RelativePattern,
+    ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
+    Unregistration, Uri, WatchKind, WorkspaceFoldersServerCapabilities,
+    WorkspaceServerCapabilities,
 };
+use tower_lsp_server::{Client, LanguageServer};
 
-use crate::analysis::AnalysisStore;
-use crate::documents::DocumentStore;
+use crate::workspace::{Workspace, ZSH_ISH_EXTENSIONS, ZSH_ISH_FILENAMES};
+
+const WATCHED_FILES_METHOD: &str = "workspace/didChangeWatchedFiles";
+const WATCHED_FILES_REGISTRATION_ID: &str = "zsh-ide-watched-files";
 
 /// The language server.
 #[derive(Debug, Default)]
 pub struct Server {
-    /// Contents of every open document. They're behind a lock because `LanguageServer`
-    /// implementers have to be ```Send + Sync + `static.```
-    documents: RwLock<DocumentStore>,
+    /// Handle for server-to-client requests such as dynamic registration.
+    client: Option<Client>,
 
-    /// Analysis results of every open document. Behind a lock for the same reason.
-    analyses: RwLock<AnalysisStore>,
+    /// Documents and analyses. Behind a lock because `LanguageServer`
+    /// implementers have to be ```Send + Sync + `static.```
+    workspace: RwLock<Workspace>,
+
+    /// Whether the client supports dynamic watched-file registration.
+    watched_files_dynamic_registration: AtomicBool,
+
+    /// Whether the client supports relative watched-file patterns.
+    relative_pattern_support: AtomicBool,
 }
 
 impl Server {
-    /// Create a server with no open documents.
+    /// Create a server with no client handle and no open documents.
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Lock the document store, panicking only if a previous handler panicked
-    /// while holding the write lock.
-    fn store(&self) -> RwLockWriteGuard<'_, DocumentStore> {
-        self.documents
-            .write()
-            .expect("document store lock poisoned")
+    /// Create a server with a handle for communicating with the client.
+    pub fn with_client(client: Client) -> Self {
+        Self {
+            client: Some(client),
+            ..Self::default()
+        }
     }
 
-    /// Lock the analyses, panicking only if a previous handler panicked while
+    /// Lock the workspace, panicking only if a previous handler panicked while
     /// holding the write lock.
-    fn analyses(&self) -> RwLockWriteGuard<'_, AnalysisStore> {
-        self.analyses.write().expect("analysis store lock poisoned")
+    fn workspace(&self) -> RwLockWriteGuard<'_, Workspace> {
+        self.workspace.write().expect("workspace lock poisoned")
     }
 
-    /// Re-runs every analysis over an open document's current tree.
-    fn analyze(&self, uri: &Uri) {
-        let documents = self.store();
-        let Some(document) = documents.get(uri) else {
+    /// Registers watched-file notifications for `roots`, optionally replacing
+    /// an existing registration first.
+    async fn register_watched_files(&self, roots: &[Uri], replace: bool) {
+        let Some(client) = &self.client else {
             return;
         };
+        if replace {
+            let unregistration = Unregistration {
+                id: WATCHED_FILES_REGISTRATION_ID.to_string(),
+                method: WATCHED_FILES_METHOD.to_string(),
+            };
+            if let Err(err) = client.unregister_capability(vec![unregistration]).await {
+                eprintln!("zsh-lsp: ignoring watched-file unregistration failure: {err}");
+            }
+        }
+        if roots.is_empty() {
+            return;
+        }
 
-        self.analyses().analyze(uri, &document.tree, &document.text);
+        let watchers =
+            zsh_ish_watchers(roots, self.relative_pattern_support.load(Ordering::Relaxed));
+        let options = DidChangeWatchedFilesRegistrationOptions { watchers };
+        let Ok(register_options) = serde_json::to_value(options) else {
+            return;
+        };
+        let registration = Registration {
+            id: WATCHED_FILES_REGISTRATION_ID.to_string(),
+            method: WATCHED_FILES_METHOD.to_string(),
+            register_options: Some(register_options),
+        };
+        if let Err(err) = client.register_capability(vec![registration]).await {
+            eprintln!("zsh-lsp: ignoring watched-file registration failure: {err}");
+        }
     }
 }
 
 impl LanguageServer for Server {
-    async fn initialize(&self, _params: InitializeParams) -> Result<InitializeResult> {
+    async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        let roots = workspace_roots(&params);
+        let watched_files = params
+            .capabilities
+            .workspace
+            .as_ref()
+            .and_then(|workspace| workspace.did_change_watched_files.as_ref());
+        let dynamic_registration = watched_files
+            .and_then(|capability| capability.dynamic_registration)
+            .unwrap_or(false);
+        let relative_pattern_support = watched_files
+            .and_then(|capability| capability.relative_pattern_support)
+            .unwrap_or(false);
+        self.workspace().set_workspace_roots(roots);
+        self.watched_files_dynamic_registration
+            .store(dynamic_registration, Ordering::Relaxed);
+        self.relative_pattern_support
+            .store(relative_pattern_support, Ordering::Relaxed);
+
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(
@@ -63,6 +121,14 @@ impl LanguageServer for Server {
                 )),
                 folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
                 document_symbol_provider: Some(OneOf::Left(true)),
+                references_provider: Some(OneOf::Left(true)),
+                workspace: Some(WorkspaceServerCapabilities {
+                    workspace_folders: Some(WorkspaceFoldersServerCapabilities {
+                        supported: Some(true),
+                        change_notifications: Some(OneOf::Left(true)),
+                    }),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -73,46 +139,91 @@ impl LanguageServer for Server {
         })
     }
 
+    async fn initialized(&self, _params: InitializedParams) {
+        if !self
+            .watched_files_dynamic_registration
+            .load(Ordering::Relaxed)
+        {
+            return;
+        }
+        let roots = self
+            .workspace
+            .read()
+            .expect("workspace lock poisoned")
+            .workspace_roots()
+            .to_vec();
+        self.register_watched_files(&roots, false).await;
+    }
+
+    async fn did_change_workspace_folders(&self, params: DidChangeWorkspaceFoldersParams) {
+        let added: Vec<Uri> = params
+            .event
+            .added
+            .into_iter()
+            .map(|folder| folder.uri)
+            .collect();
+        let removed: Vec<Uri> = params
+            .event
+            .removed
+            .into_iter()
+            .map(|folder| folder.uri)
+            .collect();
+        let has_added = !added.is_empty();
+        let roots = {
+            let mut workspace = self.workspace();
+            workspace.workspace_folders_changed(added, removed);
+            workspace.workspace_roots().to_vec()
+        };
+        if has_added
+            && self
+                .watched_files_dynamic_registration
+                .load(Ordering::Relaxed)
+        {
+            self.register_watched_files(&roots, true).await;
+        }
+    }
+
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
-        let uri = params.text_document.uri.clone();
-        self.store().open(params.text_document);
-        self.analyze(&uri);
+        self.workspace().open(params.text_document);
+    }
+
+    async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
+        self.workspace().watched_files_changed(params.changes);
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
-        let uri = params.text_document.uri.clone();
-        if let Err(err) = self.store().change(params) {
+        if let Err(err) = self.workspace().change(params) {
             eprintln!("zsh-lsp: ignoring textDocument/didChange: {err}");
-            return;
         }
-        self.analyze(&uri);
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        let uri = params.text_document.uri;
-        self.store().close(&uri);
-        self.analyses().close(&uri);
+        self.workspace().close(&params.text_document.uri);
     }
 
     async fn folding_range(&self, params: FoldingRangeParams) -> Result<Option<Vec<FoldingRange>>> {
-        let analyses = self.analyses.read().expect("analysis store lock poisoned");
-        let ranges = analyses
-            .folding_ranges(&params.text_document.uri)
-            .map(|ranges| ranges.to_vec());
-
-        Ok(ranges)
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace.folding_ranges(&params.text_document.uri))
     }
 
     async fn document_symbol(
         &self,
         params: DocumentSymbolParams,
     ) -> Result<Option<DocumentSymbolResponse>> {
-        let analyses = self.analyses.read().expect("analysis store lock poisoned");
-        let symbols = analyses
-            .symbols(&params.text_document.uri)
-            .map(|symbols| symbols.to_vec());
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        let symbols = workspace.symbols(&params.text_document.uri);
 
         Ok(symbols.map(DocumentSymbolResponse::Nested))
+    }
+
+    async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
+        let position = params.text_document_position.position;
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace.references(
+            &params.text_document_position.text_document.uri,
+            position,
+            params.context.include_declaration,
+        ))
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -120,12 +231,70 @@ impl LanguageServer for Server {
     }
 }
 
+/// Extracts workspace roots from initialize parameters.
+#[allow(deprecated)]
+fn workspace_roots(params: &InitializeParams) -> Vec<Uri> {
+    if let Some(folders) = params.workspace_folders.as_ref() {
+        if !folders.is_empty() {
+            return folders.iter().map(|folder| folder.uri.clone()).collect();
+        }
+    }
+    if let Some(root_uri) = params.root_uri.clone() {
+        return vec![root_uri];
+    }
+    params
+        .root_path
+        .as_deref()
+        .and_then(|path| Uri::from_file_path(path))
+        .into_iter()
+        .collect()
+}
+
+/// Watcher patterns for zsh-ish files under workspace roots.
+fn zsh_ish_watcher_patterns() -> Vec<String> {
+    let mut patterns: Vec<String> = ZSH_ISH_EXTENSIONS
+        .iter()
+        .map(|extension| format!("**/*.{extension}"))
+        .collect();
+    patterns.extend(ZSH_ISH_FILENAMES.iter().map(|name| format!("**/{name}")));
+    patterns
+}
+
+/// Builds watched-file registrations for zsh-ish workspace files.
+fn zsh_ish_watchers(roots: &[Uri], relative_pattern_support: bool) -> Vec<FileSystemWatcher> {
+    let kind = Some(WatchKind::Create | WatchKind::Change | WatchKind::Delete);
+    let patterns = zsh_ish_watcher_patterns();
+    let mut watchers = Vec::new();
+    if relative_pattern_support {
+        for root in roots {
+            for pattern in &patterns {
+                watchers.push(FileSystemWatcher {
+                    glob_pattern: GlobPattern::Relative(RelativePattern {
+                        base_uri: OneOf::Right(root.clone()),
+                        pattern: pattern.clone(),
+                    }),
+                    kind,
+                });
+            }
+        }
+    } else {
+        for pattern in patterns {
+            watchers.push(FileSystemWatcher {
+                glob_pattern: GlobPattern::String(pattern),
+                kind,
+            });
+        }
+    }
+    watchers
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use tower_lsp_server::ls_types::{
-        PartialResultParams, SymbolKind, TextDocumentIdentifier, TextDocumentItem, Uri,
-        WorkDoneProgressParams,
+        FileChangeType, FileEvent, PartialResultParams, Position, Range, ReferenceContext,
+        SymbolKind, TextDocumentIdentifier, TextDocumentItem, TextDocumentPositionParams, Uri,
+        WorkDoneProgressParams, WorkspaceFolder, WorkspaceFoldersChangeEvent,
     };
 
     fn uri(path: &str) -> Uri {
@@ -148,14 +317,32 @@ mod tests {
         }
     }
 
+    fn references_params(
+        path: &str,
+        line: u32,
+        character: u32,
+        include_declaration: bool,
+    ) -> ReferenceParams {
+        ReferenceParams {
+            text_document_position: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri(path) },
+                position: Position { line, character },
+            },
+            work_done_progress_params: WorkDoneProgressParams::default(),
+            partial_result_params: PartialResultParams::default(),
+            context: ReferenceContext {
+                include_declaration,
+            },
+        }
+    }
+
     fn open(server: &Server, path: &str, text: &str) {
-        server.store().open(TextDocumentItem {
+        server.workspace().open(TextDocumentItem {
             uri: uri(path),
             language_id: "zsh".to_string(),
             version: 1,
             text: text.to_string(),
         });
-        server.analyze(&uri(path));
     }
 
     #[tokio::test]
@@ -174,7 +361,11 @@ mod tests {
     #[tokio::test]
     async fn document_symbol_returns_source_and_alias_symbols() {
         let server = Server::new();
-        open(&server, "/tmp/a.zsh", "alias l=lazygit\nsource ~/.zshrc\n");
+        open(
+            &server,
+            "/tmp/a.zsh",
+            "alias l=lazygit\nsource /nonexistent/zsh-ls-test.zsh\n",
+        );
 
         let response = server
             .document_symbol(symbol_params("/tmp/a.zsh"))
@@ -186,7 +377,7 @@ mod tests {
         };
 
         let names: Vec<&str> = symbols.iter().map(|symbol| symbol.name.as_str()).collect();
-        assert_eq!(names, ["l", "~/.zshrc"]);
+        assert_eq!(names, ["l", "/nonexistent/zsh-ls-test.zsh"]);
         assert_eq!(symbols[0].kind, SymbolKind::CONSTANT);
         assert_eq!(symbols[1].kind, SymbolKind::MODULE);
     }
@@ -202,6 +393,82 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn initialize_advertises_references() {
+        let result = Server::new()
+            .initialize(InitializeParams::default())
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(
+            result.capabilities.references_provider,
+            Some(OneOf::Left(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn references_return_uses_and_optionally_the_declaration() {
+        let server = Server::new();
+        open(&server, "/tmp/a.zsh", "FOO=bar\necho $FOO\n");
+
+        let without = server
+            .references(references_params("/tmp/a.zsh", 1, 7, false))
+            .await
+            .expect("request succeeds")
+            .expect("references are returned");
+        assert_eq!(
+            without,
+            [Location {
+                uri: uri("/tmp/a.zsh"),
+                range: Range {
+                    start: Position {
+                        line: 1,
+                        character: 6,
+                    },
+                    end: Position {
+                        line: 1,
+                        character: 9,
+                    },
+                },
+            }]
+        );
+
+        let with = server
+            .references(references_params("/tmp/a.zsh", 1, 7, true))
+            .await
+            .expect("request succeeds")
+            .expect("references are returned");
+        assert_eq!(with.len(), 2);
+        assert_eq!(
+            with[0].range.start,
+            Position {
+                line: 0,
+                character: 0,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn references_off_a_name_return_none() {
+        let server = Server::new();
+        open(&server, "/tmp/a.zsh", "FOO=bar\necho $FOO\n");
+
+        let response = server
+            .references(references_params("/tmp/a.zsh", 1, 1, false))
+            .await
+            .expect("request succeeds");
+        assert!(response.is_none());
+    }
+
+    #[tokio::test]
+    async fn references_unknown_document_return_none() {
+        let response = Server::new()
+            .references(references_params("/tmp/missing.zsh", 0, 0, false))
+            .await
+            .expect("request succeeds");
+        assert!(response.is_none());
+    }
+
+    #[tokio::test]
     async fn initialize_advertises_folding_ranges() {
         let result = Server::new()
             .initialize(InitializeParams::default())
@@ -212,6 +479,217 @@ mod tests {
             result.capabilities.folding_range_provider,
             Some(FoldingRangeProviderCapability::Simple(true))
         );
+    }
+
+    #[tokio::test]
+    async fn initialize_advertises_workspace_folders() {
+        let result = Server::new()
+            .initialize(InitializeParams::default())
+            .await
+            .expect("initialize succeeds");
+        let folders = result
+            .capabilities
+            .workspace
+            .expect("workspace capabilities")
+            .workspace_folders
+            .expect("workspace folder capabilities");
+
+        assert_eq!(folders.supported, Some(true));
+        assert_eq!(folders.change_notifications, Some(OneOf::Left(true)));
+    }
+
+    #[tokio::test]
+    async fn did_change_workspace_folders_updates_roots_and_scans_added_root() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock is after epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "zsh-ls-server-folders-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp directory is created");
+        let main_path = dir.join("main.zsh");
+        let ancestor_path = dir.join("ancestor.zsh");
+        let main_text = "from_main() { :; }\n";
+        std::fs::write(&main_path, main_text).expect("main file is written");
+        std::fs::write(&ancestor_path, "source ./main.zsh\nfrom_main\n")
+            .expect("ancestor file is written");
+        let root_uri = Uri::from_file_path(&dir).expect("valid root uri");
+        let ancestor_uri = Uri::from_file_path(&ancestor_path).expect("valid ancestor uri");
+        let server = Server::new();
+        open(
+            &server,
+            main_path.to_str().expect("utf-8 main path"),
+            main_text,
+        );
+        assert!(
+            server
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .symbols(&ancestor_uri)
+                .is_none()
+        );
+
+        server
+            .did_change_workspace_folders(DidChangeWorkspaceFoldersParams {
+                event: WorkspaceFoldersChangeEvent {
+                    added: vec![WorkspaceFolder {
+                        uri: root_uri.clone(),
+                        name: "project".to_string(),
+                    }],
+                    removed: Vec::new(),
+                },
+            })
+            .await;
+
+        let workspace = server.workspace.read().expect("workspace lock");
+        assert_eq!(workspace.workspace_roots(), [root_uri]);
+        assert!(workspace.symbols(&ancestor_uri).is_some());
+        drop(workspace);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn initialize_records_workspace_folders() {
+        let server = Server::new();
+        let root = uri("/tmp/project");
+        let mut params = InitializeParams::default();
+        params.workspace_folders = Some(vec![WorkspaceFolder {
+            uri: root.clone(),
+            name: "project".to_string(),
+        }]);
+
+        server
+            .initialize(params)
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(
+            server
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .workspace_roots(),
+            [root]
+        );
+    }
+
+    #[tokio::test]
+    #[allow(deprecated)]
+    async fn initialize_falls_back_to_root_uri() {
+        let server = Server::new();
+        let root = uri("/tmp/project");
+        let mut params = InitializeParams::default();
+        params.root_uri = Some(root.clone());
+
+        server
+            .initialize(params)
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(
+            server
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .workspace_roots(),
+            [root]
+        );
+    }
+
+    #[test]
+    fn zsh_ish_watchers_cover_extensions_and_dotfiles() {
+        let root = uri("/tmp/project");
+        let expected = ZSH_ISH_EXTENSIONS.len() + ZSH_ISH_FILENAMES.len();
+        let relative = zsh_ish_watchers(std::slice::from_ref(&root), true);
+        assert_eq!(relative.len(), expected);
+        assert!(relative.iter().all(|watcher| {
+            matches!(
+                &watcher.glob_pattern,
+                GlobPattern::Relative(RelativePattern {
+                    base_uri: OneOf::Right(base),
+                    ..
+                }) if base == &root
+            )
+        }));
+        let patterns: Vec<&str> = relative
+            .iter()
+            .filter_map(|watcher| match &watcher.glob_pattern {
+                GlobPattern::Relative(RelativePattern { pattern, .. }) => Some(pattern.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(patterns.contains(&"**/*.zsh"));
+        assert!(patterns.contains(&"**/*.zsh-theme"));
+        assert!(patterns.contains(&"**/.zshrc"));
+        assert!(relative.iter().all(|watcher| {
+            watcher.kind == Some(WatchKind::Create | WatchKind::Change | WatchKind::Delete)
+        }));
+
+        let absolute = zsh_ish_watchers(&[root], false);
+        assert_eq!(absolute.len(), expected);
+        assert!(
+            absolute
+                .iter()
+                .all(|watcher| matches!(watcher.glob_pattern, GlobPattern::String(_)))
+        );
+    }
+
+    #[tokio::test]
+    async fn did_change_watched_files_analyzes_added_workspace_file() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock is after epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "zsh-ls-server-watch-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp directory is created");
+        let main_path = dir.join("main.zsh");
+        let added_path = dir.join("added.zsh");
+        let main_text = "from_main() { :; }\n";
+        std::fs::write(&main_path, main_text).expect("main file is written");
+        let root_uri = Uri::from_file_path(&dir).expect("valid root uri");
+        let main_uri = Uri::from_file_path(&main_path).expect("valid main uri");
+        let added_uri = Uri::from_file_path(&added_path).expect("valid added uri");
+
+        let server = Server::new();
+        let mut params = InitializeParams::default();
+        params.workspace_folders = Some(vec![WorkspaceFolder {
+            uri: root_uri,
+            name: "project".to_string(),
+        }]);
+        server
+            .initialize(params)
+            .await
+            .expect("initialize succeeds");
+        server.workspace().open(TextDocumentItem {
+            uri: main_uri,
+            language_id: "zsh".to_string(),
+            version: 1,
+            text: main_text.to_string(),
+        });
+
+        std::fs::write(&added_path, "source ./main.zsh\nfrom_main\n")
+            .expect("added file is written");
+        server
+            .did_change_watched_files(DidChangeWatchedFilesParams {
+                changes: vec![FileEvent::new(added_uri.clone(), FileChangeType::CREATED)],
+            })
+            .await;
+
+        assert!(
+            server
+                .workspace
+                .read()
+                .expect("workspace lock")
+                .symbols(&added_uri)
+                .is_some()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

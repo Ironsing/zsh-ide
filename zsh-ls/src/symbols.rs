@@ -9,10 +9,13 @@
 
 use std::collections::HashSet;
 
-use tower_lsp_server::ls_types::{DocumentSymbol, Position, Range, SymbolKind};
+use tower_lsp_server::ls_types::{DocumentSymbol, Range, SymbolKind};
 use tree_sitter::Node;
 
 use crate::analysis::Analyzer;
+use crate::syntax::{
+    arguments, command_name, node_prefix_range, node_range, node_text, operands, position,
+};
 
 /// Command names that pull another file into the current shell.
 const SOURCE_COMMANDS: &[&str] = &["source", "."];
@@ -236,49 +239,6 @@ fn document_symbol(
     }
 }
 
-/// The text of a command's `name` (its `command_name` child).
-fn command_name<'a>(command: Node<'_>, text: &'a str) -> &'a str {
-    command
-        .child_by_field_name("name")
-        .and_then(|name| name.utf8_text(text.as_bytes()).ok())
-        .unwrap_or("")
-}
-
-/// The `argument` children of a `command`.
-fn arguments<'a>(command: Node<'a>) -> Vec<Node<'a>> {
-    let mut cursor = command.walk();
-    command
-        .children_by_field_name("argument", &mut cursor)
-        .collect()
-}
-
-/// The `argument` children of a `command` that aren't options (i.e. whose text
-/// doesn't start with `-`).
-fn operands<'a>(command: Node<'a>, text: &str) -> Vec<Node<'a>> {
-    arguments(command)
-        .into_iter()
-        .filter(|argument| !node_text(*argument, text).starts_with('-'))
-        .collect()
-}
-
-/// The LSP [`Range`] covering a node.
-fn node_range(node: Node<'_>, text: &str) -> Range {
-    Range {
-        start: position(node.start_byte(), text),
-        end: position(node.end_byte(), text),
-    }
-}
-
-/// The [`Range`] covering the first `len` bytes of a node, clamped to the node.
-fn node_prefix_range(node: Node<'_>, len: usize, text: &str) -> Range {
-    let start = node.start_byte();
-    let len = len.min(node.end_byte() - start);
-    Range {
-        start: position(start, text),
-        end: position(start + len, text),
-    }
-}
-
 /// A node's [`Range`] with one layer of matching quotes removed, when the node
 /// is quoted.
 fn unquoted_node_range(node: Node<'_>, text: &str) -> Range {
@@ -290,25 +250,6 @@ fn unquoted_node_range(node: Node<'_>, text: &str) -> Range {
         start: position(node.start_byte() + 1, text),
         end: position(node.end_byte() - 1, text),
     }
-}
-
-/// Convert a byte offset in the document into an LSP [`Position`].
-fn position(byte: usize, text: &str) -> Position {
-    let mut byte = byte.min(text.len());
-    while !text.is_char_boundary(byte) {
-        byte -= 1;
-    }
-
-    let line_start = text[..byte].rfind('\n').map_or(0, |index| index + 1);
-    Position {
-        line: text[..line_start].matches('\n').count() as u32,
-        character: text[line_start..byte].encode_utf16().count() as u32,
-    }
-}
-
-/// The source text of a node.
-fn node_text<'a>(node: Node<'_>, text: &'a str) -> &'a str {
-    node.utf8_text(text.as_bytes()).unwrap_or("")
 }
 
 /// Whether `value` is wrapped in one layer of matching single or double quotes.
@@ -331,6 +272,7 @@ fn strip_quotes(value: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tower_lsp_server::ls_types::Position;
     use tree_sitter::{Parser, Tree};
 
     fn parse(text: &str) -> Tree {
