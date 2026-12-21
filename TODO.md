@@ -1,6 +1,5 @@
 - Fix bug: empty assignment selection range is too wide
 - Jump to declaration
-- Find references
 - Highlight occurrences
 - Code completion
 - Rename symbol
