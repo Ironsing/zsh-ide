@@ -9,7 +9,9 @@ use tower_lsp_server::ls_types::{DocumentSymbol, FoldingRange, Location, Positio
 use tree_sitter::{Node, Tree, TreeCursor};
 
 use crate::folding::FoldingAnalyzer;
-use crate::references::{ImportGraph, ReferenceAnalyzer, ReferenceResolver};
+use crate::references::{
+    GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, LocalReferenceAnalyzer,
+};
 use crate::symbols::SymbolAnalyzer;
 
 /// An analysis that is fed the nodes of one document's tree, in document order.
@@ -29,7 +31,8 @@ pub trait Analyzer {
 struct DocumentAnalyses {
     folding: FoldingAnalyzer,
     symbols: SymbolAnalyzer,
-    references: ReferenceAnalyzer,
+    references: GlobalReferenceAnalyzer,
+    local_references: LocalReferenceAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
@@ -38,7 +41,7 @@ pub struct AnalysisStore {
     documents: HashMap<Uri, DocumentAnalyses>,
 
     /// Cross-document reference resolution.
-    resolver: ReferenceResolver,
+    resolver: GlobalReferenceResolver,
 }
 
 impl AnalysisStore {
@@ -48,10 +51,11 @@ impl AnalysisStore {
         let analyses = self.documents.entry(uri.clone()).or_default();
 
         {
-            let mut analyzers: [&mut dyn Analyzer; 3] = [
+            let mut analyzers: [&mut dyn Analyzer; 4] = [
                 &mut analyses.folding,
                 &mut analyses.symbols,
                 &mut analyses.references,
+                &mut analyses.local_references,
             ];
             for analyzer in analyzers.iter_mut() {
                 analyzer.reset();
@@ -61,6 +65,7 @@ impl AnalysisStore {
         }
 
         analyses.references.finish(uri);
+        analyses.local_references.finish(uri);
         self.resolver.update(uri, analyses.references.results())
     }
 
@@ -102,6 +107,15 @@ impl AnalysisStore {
         position: Position,
         include_declaration: bool,
     ) -> Option<Vec<Location>> {
+        if let Some(analyses) = self.documents.get(uri) {
+            if let Some(locations) =
+                analyses
+                    .local_references
+                    .references_at(uri, position, include_declaration)
+            {
+                return Some(locations);
+            }
+        }
         self.resolver
             .references_at(uri, position, include_declaration)
     }
@@ -276,6 +290,82 @@ mod tests {
             references[1].range.start,
             Position {
                 line: 1,
+                character: 6,
+            }
+        );
+    }
+
+    #[test]
+    fn references_at_distinguishes_local_and_top_level_variables() {
+        let text = "FOO=1\nfoo() {\n  local FOO=2\n  echo $FOO\n}\necho $FOO\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let local = store
+            .references_at(
+                &uri,
+                Position {
+                    line: 3,
+                    character: 9,
+                },
+                true,
+            )
+            .expect("local references recorded");
+        assert_eq!(
+            local,
+            [
+                Location {
+                    uri: uri.clone(),
+                    range: tower_lsp_server::ls_types::Range {
+                        start: Position {
+                            line: 2,
+                            character: 8,
+                        },
+                        end: Position {
+                            line: 2,
+                            character: 11,
+                        },
+                    },
+                },
+                Location {
+                    uri: uri.clone(),
+                    range: tower_lsp_server::ls_types::Range {
+                        start: Position {
+                            line: 3,
+                            character: 8,
+                        },
+                        end: Position {
+                            line: 3,
+                            character: 11,
+                        },
+                    },
+                },
+            ]
+        );
+
+        let top_level = store
+            .references_at(
+                &uri,
+                Position {
+                    line: 5,
+                    character: 6,
+                },
+                true,
+            )
+            .expect("top-level references recorded");
+        assert_eq!(top_level.len(), 2);
+        assert_eq!(
+            top_level[0].range.start,
+            Position {
+                line: 0,
+                character: 0,
+            }
+        );
+        assert_eq!(
+            top_level[1].range.start,
+            Position {
+                line: 5,
                 character: 6,
             }
         );

@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use tower_lsp_server::ls_types::{Location, Position, Range, Uri};
 use tree_sitter::Node;
 
-use crate::syntax::position;
+use crate::syntax::{arguments, node_text, operands, position};
 
 /// The range of a name in a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -538,12 +538,132 @@ fn is_qualifier_char(ch: char) -> bool {
     ch.is_ascii_digit() || "./*@=p%-^rwxugoaLkmcFNDMsShHbBfdAtIYOnPqUGzZ+".contains(ch)
 }
 
+/// A local variable declared by a declaration command.
+#[derive(Debug, Clone)]
+pub(super) struct DeclaredLocal {
+    pub(super) name: String,
+    pub(super) name_extent: Extent,
+    pub(super) body: Extent,
+}
+
+/// Whether `ch` can start a variable name.
+pub(super) fn is_variable_start(ch: char) -> bool {
+    ch == '_' || ch.is_ascii_alphabetic()
+}
+
+/// Whether `ch` can continue a variable name.
+pub(super) fn is_variable_continue(ch: char) -> bool {
+    ch == '_' || ch.is_ascii_alphanumeric()
+}
+
+/// Whether `name` is a valid variable identifier.
+fn is_variable_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(is_variable_start) && chars.all(is_variable_continue)
+}
+
+/// Whether a declaration command carries the `-g` global flag.
+pub(super) fn declaration_is_global(command: Node<'_>, text: &str) -> bool {
+    arguments(command).into_iter().any(|argument| {
+        let argument = node_text(argument, text);
+        argument.starts_with('-') && !argument.starts_with("--") && argument.contains('g')
+    })
+}
+
+/// The local variables declared by a declaration command: assigned names plus
+/// bare operands such as `local X`, in source order.
+pub(super) fn declared_locals(command: Node<'_>, text: &str) -> Vec<DeclaredLocal> {
+    let mut locals = Vec::new();
+    let mut cursor = command.walk();
+    for child in command.named_children(&mut cursor) {
+        if child.kind() != "variable_assignment" {
+            continue;
+        }
+        let Some(name_node) = assignment_name(child) else {
+            continue;
+        };
+        let name = node_text(name_node, text);
+        if name.is_empty() {
+            continue;
+        }
+        locals.push(DeclaredLocal {
+            name: name.to_string(),
+            name_extent: Extent::from_node(name_node, text),
+            body: Extent::from_node(child, text),
+        });
+    }
+
+    let command_body = Extent::from_node(command, text);
+    for operand in operands(command, text) {
+        let name = node_text(operand, text);
+        if !is_variable_name(name) {
+            continue;
+        }
+        locals.push(DeclaredLocal {
+            name: name.to_string(),
+            name_extent: Extent::from_node(operand, text),
+            body: command_body,
+        });
+    }
+    locals.sort_by_key(|local| {
+        (
+            local.name_extent.start.line,
+            local.name_extent.start.character,
+        )
+    });
+    locals
+}
+
+/// Whether a `word` is an identifier in an arithmetic context: inside
+/// `$(( … ))`, a `for (( … ))` header, or an array index.
+pub(super) fn is_arithmetic_identifier(node: Node<'_>) -> bool {
+    let mut current = node;
+    while let Some(parent) = current.parent() {
+        match parent.kind() {
+            // Expressions between the identifier and the construct that owns
+            // it.
+            "unary_expression"
+            | "ternary_expression"
+            | "binary_expression"
+            | "postfix_expression"
+            | "parenthesized_expression" => current = parent,
+            // The callee's name is a math function, not a variable.
+            "arithmetic_call"
+                if parent.child_by_field_name("name").map(|name| name.id())
+                    == Some(current.id()) =>
+            {
+                return false;
+            }
+            "arithmetic_call" => current = parent,
+            "arithmetic_expansion" | "c_style_for_statement" => return true,
+            // An index is an arithmetic context; a default value is not.
+            "subscript" | "variable_ref" | "expansion" => {
+                return parent.child_by_field_name("index").map(|index| index.id())
+                    == Some(current.id());
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// The `name` of a `variable_assignment`, unwrapped from a `subscript` so that
+/// `INDEXED[1]=x` names `INDEXED`.
+pub(super) fn assignment_name(assignment: Node<'_>) -> Option<Node<'_>> {
+    let name = assignment.child_by_field_name("name")?;
+    if name.kind() == "subscript" {
+        name.child_by_field_name("name")
+    } else {
+        Some(name)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use tower_lsp_server::ls_types::{Location, Position, Uri};
     use tree_sitter::{Parser, Tree};
 
-    use super::super::analyzer::ReferenceAnalyzer;
+    use super::super::global::GlobalReferenceAnalyzer;
     use super::*;
     use crate::analysis::Analyzer;
 
@@ -561,9 +681,9 @@ mod tests {
 
     /// The analyzer after walking and finishing `text` at `path`, parsed on its
     /// own.
-    fn analyzer_at(path: &str, text: &str) -> ReferenceAnalyzer {
+    fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
-        let mut analyzer = ReferenceAnalyzer::default();
+        let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, text, &mut [&mut analyzer]);
         analyzer.finish(&uri(path));
@@ -571,7 +691,7 @@ mod tests {
     }
 
     /// The analyzer after walking and finishing `text`, parsed on its own.
-    fn analyzer_of(text: &str) -> ReferenceAnalyzer {
+    fn analyzer_of(text: &str) -> GlobalReferenceAnalyzer {
         analyzer_at("/tmp/a.zsh", text)
     }
 

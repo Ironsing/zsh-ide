@@ -57,13 +57,13 @@ impl DocumentFacts {
 /// chain. A match is attached only when the item is unique. Ambiguous,
 /// unmatched, and dynamic-import cases stay unresolved.
 #[derive(Debug, Default)]
-pub struct ReferenceResolver {
+pub struct GlobalReferenceResolver {
     documents: HashMap<Uri, DocumentFacts>,
     graph: ImportGraph,
     resolved: Vec<ItemReferences>,
 }
 
-impl ReferenceResolver {
+impl GlobalReferenceResolver {
     /// Replaces `uri`'s contribution to the cross-document view and returns
     /// import targets that still need to be analyzed.
     pub fn update(&mut self, uri: &Uri, results: ReferenceResults<'_>) -> Vec<Uri> {
@@ -438,7 +438,7 @@ mod tests {
     use super::resolve_import_uri;
     use super::*;
     use crate::analysis::Analyzer;
-    use crate::references::ReferenceAnalyzer;
+    use crate::references::GlobalReferenceAnalyzer;
 
     fn parse(text: &str) -> Tree {
         let mut parser = Parser::new();
@@ -454,9 +454,9 @@ mod tests {
 
     /// The analyzer after walking and finishing `text` at `path`, parsed on its
     /// own.
-    fn analyzer_at(path: &str, text: &str) -> ReferenceAnalyzer {
+    fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
-        let mut analyzer = ReferenceAnalyzer::default();
+        let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, text, &mut [&mut analyzer]);
         analyzer.finish(&uri(path));
@@ -464,7 +464,7 @@ mod tests {
     }
 
     /// The analyzer after walking and finishing `text`, parsed on its own.
-    fn analyzer_of(text: &str) -> ReferenceAnalyzer {
+    fn analyzer_of(text: &str) -> GlobalReferenceAnalyzer {
         analyzer_at("/tmp/a.zsh", text)
     }
 
@@ -495,7 +495,7 @@ mod tests {
     #[test]
     fn resolver_follows_folded_variable_imports() {
         let main = analyzer_of("ZSH=/opt/zsh\nsource $ZSH/lib.zsh\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/main.zsh"), main.results()),
@@ -514,7 +514,7 @@ mod tests {
             "source 'literal path.zsh'\n",
         );
         let main = analyzer_at("/tmp/main.zsh", text);
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         let followups = resolver.update(&uri("/tmp/main.zsh"), main.results());
         assert_eq!(
@@ -550,7 +550,7 @@ mod tests {
             ),
         );
         let main_uri = uri(main_path.to_str().expect("temp path is utf-8"));
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&main_uri, main.results()),
@@ -574,7 +574,7 @@ mod tests {
         );
         let lib_uri = Uri::from_file_path(&lib_path).expect("valid lib uri");
         let main_uri = uri(main_path.to_str().expect("temp path is utf-8"));
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&main_uri, main.results()),
@@ -609,7 +609,7 @@ mod tests {
                 "source \"${0:A:h:h}/shared/lib.zsh\"\n",
             ),
         );
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/scripts/main.zsh"), main.results()),
@@ -658,7 +658,7 @@ mod tests {
     fn resolver_follows_self_directory_imports() {
         let main = analyzer_at("/tmp/scripts/main.zsh", "source ${0:A:h}/lib.zsh\ngreet\n");
         let lib = analyzer_at("/tmp/scripts/lib.zsh", "greet() { :; }\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/scripts/main.zsh"), main.results()),
@@ -721,7 +721,7 @@ mod tests {
             return;
         };
         let main = analyzer_at("/tmp/main.zsh", "source ~/.zshrc\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         let followups = resolver.update(&uri("/tmp/main.zsh"), main.results());
         assert_eq!(
@@ -734,7 +734,7 @@ mod tests {
     fn resolver_attaches_cross_file_references() {
         let main = analyzer_at("/tmp/main.zsh", "source ./lib.zsh\ngreet\n");
         let lib = analyzer_at("/tmp/lib.zsh", "greet() {\n  echo hi\n}\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/main.zsh"), main.results()),
@@ -794,7 +794,7 @@ mod tests {
         let main = analyzer_at("/tmp/main.zsh", "source ./a.zsh\nsource ./b.zsh\nshared\n");
         let a = analyzer_at("/tmp/a.zsh", "shared() { :; }\n");
         let b = analyzer_at("/tmp/b.zsh", "shared() { :; }\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         resolver.update(&uri("/tmp/main.zsh"), main.results());
         resolver.update(&uri("/tmp/a.zsh"), a.results());
@@ -830,7 +830,7 @@ mod tests {
     fn resolver_handles_import_cycles() {
         let a = analyzer_at("/tmp/a.zsh", "source ./b.zsh\nfrom_a() { :; }\nfrom_b\n");
         let b = analyzer_at("/tmp/b.zsh", "source ./a.zsh\nfrom_b() { :; }\nfrom_a\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/a.zsh"), a.results()),
@@ -857,7 +857,7 @@ mod tests {
     fn resolver_reports_global_missing_imports() {
         let main = analyzer_of("source ./lib.zsh\n");
         let other = analyzer_of("other() { :; }\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&uri("/tmp/main.zsh"), main.results()),
@@ -873,7 +873,7 @@ mod tests {
     fn resolver_remove_reports_still_missing_imports() {
         let main = analyzer_of("source ./lib.zsh\n");
         let lib = analyzer_of("from_lib() { :; }\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         resolver.update(&uri("/tmp/main.zsh"), main.results());
         assert!(
@@ -891,7 +891,7 @@ mod tests {
         let lib_uri = uri("/tmp/lib.zsh");
         let main = analyzer_of("source ./lib.zsh\n");
         let lib = analyzer_of("from_lib() { :; }\n");
-        let mut resolver = ReferenceResolver::default();
+        let mut resolver = GlobalReferenceResolver::default();
 
         assert_eq!(
             resolver.update(&main_uri, main.results()),
