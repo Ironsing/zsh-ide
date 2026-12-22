@@ -83,13 +83,26 @@ impl Workspace {
         let added: Vec<Uri> = added.into_iter().collect();
         let removed: Vec<Uri> = removed.into_iter().collect();
 
+        self.apply_workspace_root_changes(&added, &removed);
+        let mut missing = self.unload_removed_dependencies(&removed);
+        let to_analyze = self.load_candidates_for_analysis(self.zsh_ish_uris_in_roots(&added));
+        missing.extend(self.analyze_documents(to_analyze));
+        self.analyze_missing_imports(missing);
+        self.prune_unreachable_dependencies();
+    }
+
+    /// Updates the root list for added and removed workspace folders.
+    fn apply_workspace_root_changes(&mut self, added: &[Uri], removed: &[Uri]) {
         self.workspace_roots.retain(|root| !removed.contains(root));
-        for root in &added {
+        for root in added {
             if !self.workspace_roots.contains(root) {
                 self.workspace_roots.push(root.clone());
             }
         }
+    }
 
+    /// Unloads dependencies under removed roots that no workspace still covers.
+    fn unload_removed_dependencies(&mut self, removed: &[Uri]) -> Vec<Uri> {
         let removed_paths: Vec<PathBuf> = removed
             .iter()
             .filter_map(|root| root.to_file_path().map(|path| path.into_owned()))
@@ -114,19 +127,24 @@ impl Workspace {
                 missing.extend(self.analyses.close(&uri));
             }
         }
+        missing
+    }
 
-        let mut to_analyze = Vec::new();
-        for candidate in self.zsh_ish_uris_in_roots(&added) {
+    /// Loads missing candidates from disk and returns those ready for analysis.
+    fn load_candidates_for_analysis(
+        &mut self,
+        candidates: impl IntoIterator<Item = Uri>,
+    ) -> Vec<Uri> {
+        let mut loaded = Vec::new();
+        for candidate in candidates {
             if self.documents.get(&candidate).is_none() {
                 self.documents.load(&candidate);
             }
             if self.documents.get(&candidate).is_some() {
-                to_analyze.push(candidate);
+                loaded.push(candidate);
             }
         }
-        missing.extend(self.analyze_documents(to_analyze));
-        self.analyze_missing_imports(missing);
-        self.prune_unreachable_dependencies();
+        loaded
     }
 
     /// Opens a document, scans zsh-ish workspace files, and analyzes the
@@ -136,17 +154,11 @@ impl Workspace {
         self.documents.open(item);
 
         let mut roots = vec![uri.clone()];
-        for candidate in self.zsh_ish_workspace_uris() {
-            if candidate == uri {
-                continue;
-            }
-            if self.documents.get(&candidate).is_none() {
-                self.documents.load(&candidate);
-            }
-            if self.documents.get(&candidate).is_some() {
-                roots.push(candidate);
-            }
-        }
+        let candidates = self
+            .zsh_ish_workspace_uris()
+            .into_iter()
+            .filter(|candidate| candidate != &uri);
+        roots.extend(self.load_candidates_for_analysis(candidates));
         let missing = self.analyze_documents(roots);
         self.analyze_missing_imports(missing);
         self.prune_unreachable_dependencies();
@@ -170,35 +182,45 @@ impl Workspace {
             if !is_zsh_ish_file(path.as_ref()) || !self.path_is_in_workspace(path.as_ref()) {
                 continue;
             }
-
-            if event.typ == FileChangeType::CREATED {
-                if self.documents.get(&event.uri).is_none() {
-                    self.documents.load(&event.uri);
-                }
-                if self.documents.get(&event.uri).is_some() {
-                    to_analyze.push(event.uri);
-                }
-            } else if event.typ == FileChangeType::CHANGED {
-                if self.documents.is_client_open(&event.uri) {
-                    continue;
-                }
-                if self.documents.get(&event.uri).is_none() {
-                    if self.documents.load(&event.uri).is_some() {
-                        to_analyze.push(event.uri);
-                    }
-                } else if self.documents.reload(&event.uri) {
-                    to_analyze.push(event.uri);
-                } else {
-                    missing.extend(self.remove_document(&event.uri));
-                }
-            } else if event.typ == FileChangeType::DELETED {
-                missing.extend(self.delete_document(&event.uri));
-            }
+            self.apply_watched_file_event(event, &mut to_analyze, &mut missing);
         }
 
         missing.extend(self.analyze_documents(to_analyze));
         self.analyze_missing_imports(missing);
         self.prune_unreachable_dependencies();
+    }
+
+    /// Applies one created, changed, or deleted-file event to the document store.
+    fn apply_watched_file_event(
+        &mut self,
+        event: FileEvent,
+        to_analyze: &mut Vec<Uri>,
+        missing: &mut Vec<Uri>,
+    ) {
+        let FileEvent { uri, typ } = event;
+        if typ == FileChangeType::CREATED {
+            if self.documents.get(&uri).is_none() {
+                self.documents.load(&uri);
+            }
+            if self.documents.get(&uri).is_some() {
+                to_analyze.push(uri);
+            }
+        } else if typ == FileChangeType::CHANGED {
+            if self.documents.is_client_open(&uri) {
+                return;
+            }
+            if self.documents.get(&uri).is_none() {
+                if self.documents.load(&uri).is_some() {
+                    to_analyze.push(uri);
+                }
+            } else if self.documents.reload(&uri) {
+                to_analyze.push(uri);
+            } else {
+                missing.extend(self.remove_document(&uri));
+            }
+        } else if typ == FileChangeType::DELETED {
+            missing.extend(self.delete_document(&uri));
+        }
     }
 
     fn zsh_ish_workspace_uris(&self) -> Vec<Uri> {

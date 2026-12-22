@@ -328,51 +328,64 @@ fn collect_glob_matches(directory: &Path, components: &[String], out: &mut Vec<P
     };
 
     if first == "**" {
+        collect_double_star_matches(directory, components, out);
+    } else if has_wildcard(first) {
+        collect_wildcard_matches(directory, first, rest, out);
+    } else {
+        collect_literal_match(directory, first, rest, out);
+    }
+}
+
+/// Collects matches for a leading `**` pattern component.
+fn collect_double_star_matches(directory: &Path, components: &[String], out: &mut Vec<PathBuf>) {
+    let rest = &components[1..];
+    if rest.is_empty() {
+        collect_regular_files(directory, out);
+        return;
+    }
+
+    collect_glob_matches(directory, rest, out);
+    for entry in sorted_entries(directory) {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() && !entry.file_name().to_string_lossy().starts_with('.') {
+            collect_glob_matches(&entry.path(), components, out);
+        }
+    }
+}
+
+/// Collects matches for one wildcard component followed by `rest`.
+fn collect_wildcard_matches(
+    directory: &Path,
+    pattern: &str,
+    rest: &[String],
+    out: &mut Vec<PathBuf>,
+) {
+    for entry in sorted_entries(directory) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !matches_component(pattern, &name) {
+            continue;
+        }
+        let path = entry.path();
         if rest.is_empty() {
-            collect_regular_files(directory, out);
-            return;
-        }
-        collect_glob_matches(directory, rest, out);
-        let Ok(entries) = std::fs::read_dir(directory) else {
-            return;
-        };
-        let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
-        entries.sort_by_key(|entry| entry.file_name());
-        for entry in entries {
-            let Ok(file_type) = entry.file_type() else {
-                continue;
-            };
-            if file_type.is_dir() && !entry.file_name().to_string_lossy().starts_with('.') {
-                collect_glob_matches(&entry.path(), components, out);
+            if path.is_file() {
+                out.push(path);
             }
+        } else if path.is_dir() {
+            collect_glob_matches(&path, rest, out);
         }
-        return;
     }
+}
 
-    if has_wildcard(first) {
-        let Ok(entries) = std::fs::read_dir(directory) else {
-            return;
-        };
-        let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
-        entries.sort_by_key(|entry| entry.file_name());
-        for entry in entries {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !matches_component(first, &name) {
-                continue;
-            }
-            let path = entry.path();
-            if rest.is_empty() {
-                if path.is_file() {
-                    out.push(path);
-                }
-            } else if path.is_dir() {
-                collect_glob_matches(&path, rest, out);
-            }
-        }
-        return;
-    }
-
-    let next = directory.join(first);
+/// Collects the match for one literal component followed by `rest`.
+fn collect_literal_match(
+    directory: &Path,
+    component: &str,
+    rest: &[String],
+    out: &mut Vec<PathBuf>,
+) {
+    let next = directory.join(component);
     if rest.is_empty() {
         if next.is_file() {
             out.push(next);
@@ -380,6 +393,16 @@ fn collect_glob_matches(directory: &Path, components: &[String], out: &mut Vec<P
     } else if next.is_dir() {
         collect_glob_matches(&next, rest, out);
     }
+}
+
+/// Lists one directory's entries sorted by name.
+fn sorted_entries(directory: &Path) -> Vec<std::fs::DirEntry> {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
+    entries.sort_by_key(|entry| entry.file_name());
+    entries
 }
 
 /// Collects all regular files under `directory` without following symlinked

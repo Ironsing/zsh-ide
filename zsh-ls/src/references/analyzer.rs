@@ -134,6 +134,15 @@ impl ReferenceAnalyzer {
         self.glob_imports.clear();
         self.unresolved.clear();
 
+        self.finish_references(uri);
+        self.finish_unresolved(uri);
+        let variables = self.local_variable_table(uri);
+        self.finish_imports(uri, &variables);
+        self.finish_glob_imports(uri, &variables);
+    }
+
+    /// Builds the declared-item references.
+    fn finish_references(&mut self, uri: &Uri) {
         for declaration in &self.declarations {
             let refs = self
                 .occurrences
@@ -158,7 +167,10 @@ impl ReferenceAnalyzer {
                 refs,
             });
         }
+    }
 
+    /// Collects occurrences that have no declaration in this document.
+    fn finish_unresolved(&mut self, uri: &Uri) {
         for occurrence in &self.occurrences {
             if self
                 .declared
@@ -175,16 +187,17 @@ impl ReferenceAnalyzer {
                 },
             });
         }
+    }
 
-        let variables = self.local_variable_table(uri);
-
+    /// Folds known variables into the pending `source` / `.` imports.
+    fn finish_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
         for pending in &self.pending_imports {
             let paths = pending
                 .paths
                 .iter()
                 .map(|pending_path| {
                     if pending_path.foldable {
-                        fold_source_operand(&pending_path.raw, &variables)
+                        fold_source_operand(&pending_path.raw, variables)
                             .map(|folded| folded.path)
                             .unwrap_or_else(|| pending_path.raw.clone())
                     } else {
@@ -197,12 +210,15 @@ impl ReferenceAnalyzer {
                 paths,
             });
         }
+    }
 
+    /// Folds known variables into the pending glob imports.
+    fn finish_glob_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
         for pending in &self.pending_glob_imports {
             let glob = match pending {
                 PendingGlobImport::Static(glob) => Some(glob.clone()),
                 PendingGlobImport::Dynamic { raw, foldable } => foldable
-                    .then(|| fold_source_operand(raw, &variables))
+                    .then(|| fold_source_operand(raw, variables))
                     .flatten()
                     .and_then(|folded| folded.glob),
             };
@@ -308,34 +324,31 @@ impl ReferenceAnalyzer {
     fn visit_source(&mut self, command: Node<'_>, text: &str) {
         let arguments = operands(command, text);
         let loop_variables = enclosing_loop_variables(command, text);
+        let mut paths = Vec::with_capacity(arguments.len());
 
-        for operand in &arguments {
-            let raw = node_text(*operand, text);
-            let foldable = !loop_variables
-                .iter()
-                .any(|variable| raw_mentions_variable(raw, variable));
-            if let Some(glob) = static_glob(*operand, text) {
-                self.pending_glob_imports
-                    .push(PendingGlobImport::Static(glob));
-            } else if foldable && raw.contains('$') {
-                self.pending_glob_imports.push(PendingGlobImport::Dynamic {
-                    raw: raw.to_string(),
-                    foldable,
-                });
-            }
+        for operand in arguments {
+            let raw = node_text(operand, text);
+            let foldable = is_foldable_operand(raw, &loop_variables);
+            self.record_glob_import(operand, raw, foldable, text);
+            paths.push(PendingImportPath {
+                raw: raw.to_string(),
+                foldable,
+            });
         }
-
-        let paths = arguments
-            .into_iter()
-            .map(|operand| {
-                let raw = node_text(operand, text).to_string();
-                let foldable = !loop_variables
-                    .iter()
-                    .any(|variable| raw_mentions_variable(&raw, variable));
-                PendingImportPath { raw, foldable }
-            })
-            .collect();
         self.pending_imports.push(PendingImport { paths });
+    }
+
+    /// Records a static glob, or a foldable dynamic glob, for one candidate node.
+    fn record_glob_import(&mut self, node: Node<'_>, raw: &str, foldable: bool, text: &str) {
+        if let Some(glob) = static_glob(node, text) {
+            self.pending_glob_imports
+                .push(PendingGlobImport::Static(glob));
+        } else if foldable && raw.contains('$') {
+            self.pending_glob_imports.push(PendingGlobImport::Dynamic {
+                raw: raw.to_string(),
+                foldable,
+            });
+        }
     }
 
     /// A `for` loop over static globs whose body sources its loop variable
@@ -359,18 +372,8 @@ impl ReferenceAnalyzer {
         for value in node.children_by_field_name("value", &mut cursor) {
             let raw = node_text(value, text);
             let loop_variables = enclosing_loop_variables(value, text);
-            let foldable = !loop_variables
-                .iter()
-                .any(|variable| raw_mentions_variable(raw, variable));
-            if let Some(glob) = static_glob(value, text) {
-                self.pending_glob_imports
-                    .push(PendingGlobImport::Static(glob));
-            } else if foldable && raw.contains('$') {
-                self.pending_glob_imports.push(PendingGlobImport::Dynamic {
-                    raw: raw.to_string(),
-                    foldable,
-                });
-            }
+            let foldable = is_foldable_operand(raw, &loop_variables);
+            self.record_glob_import(value, raw, foldable, text);
         }
     }
 
@@ -530,49 +533,26 @@ fn fold_variables(raw: &str, variables: &HashMap<String, String>) -> Option<Fold
             index += 1;
             continue;
         }
-
-        match quote {
-            Some('\'') => {
-                if ch == '\'' {
-                    quote = None;
-                } else {
-                    path.push(ch);
-                }
-                index += 1;
-            }
-            Some('"') => {
-                if ch == '"' {
-                    quote = None;
-                    index += 1;
-                } else if ch == '$' {
-                    let (value, next) = expand_variable(&chars, index, variables)?;
-                    path.push_str(&value);
-                    expanded = true;
-                    index = next;
-                } else {
-                    path.push(ch);
-                    index += 1;
-                }
-            }
-            None => {
-                if ch == '\'' || ch == '"' {
-                    quote = Some(ch);
-                    index += 1;
-                } else if ch == '$' {
-                    let (value, next) = expand_variable(&chars, index, variables)?;
-                    path.push_str(&value);
-                    expanded = true;
-                    index = next;
-                } else {
-                    if matches!(ch, '*' | '?' | '[' | '{') {
-                        has_glob = true;
-                    }
-                    path.push(ch);
-                    index += 1;
-                }
-            }
-            _ => unreachable!(),
+        if quote.is_some_and(|open| open == ch) {
+            quote = None;
+            index += 1;
+            continue;
         }
+        if quote.is_none() && (ch == '\'' || ch == '"') {
+            quote = Some(ch);
+            index += 1;
+            continue;
+        }
+        if ch == '$' && quote != Some('\'') {
+            index = append_expansion(&chars, index, variables, &mut path)?;
+            expanded = true;
+            continue;
+        }
+        if quote.is_none() && matches!(ch, '*' | '?' | '[' | '{') {
+            has_glob = true;
+        }
+        path.push(ch);
+        index += 1;
     }
 
     if escaped || quote.is_some() || !expanded {
@@ -580,6 +560,18 @@ fn fold_variables(raw: &str, variables: &HashMap<String, String>) -> Option<Fold
     }
     let glob = has_glob.then(|| strip_zsh_qualifier(&path).to_string());
     Some(FoldedPath { path, glob })
+}
+
+/// Appends the `$…` expansion at `index`, returning the next index.
+fn append_expansion(
+    chars: &[char],
+    index: usize,
+    variables: &HashMap<String, String>,
+    path: &mut String,
+) -> Option<usize> {
+    let (value, next) = expand_variable(chars, index, variables)?;
+    path.push_str(&value);
+    Some(next)
 }
 
 /// Expands one `$…` expansion starting at `index`.
@@ -591,48 +583,66 @@ fn expand_variable(
     let next = index + 1;
     let first = *chars.get(next)?;
     if first == '{' {
-        let mut depth = 1usize;
-        let mut cursor = next + 1;
-        let start = cursor;
-        while cursor < chars.len() {
-            match chars[cursor] {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        break;
-                    }
+        expand_braced_variable(chars, next, variables)
+    } else {
+        expand_simple_variable(chars, next, variables)
+    }
+}
+
+/// Expands a `${…}` expansion whose `{` is at `open`.
+fn expand_braced_variable(
+    chars: &[char],
+    open: usize,
+    variables: &HashMap<String, String>,
+) -> Option<(String, usize)> {
+    let mut depth = 1usize;
+    let mut cursor = open + 1;
+    let start = cursor;
+    while cursor < chars.len() {
+        match chars[cursor] {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
                 }
-                _ => {}
             }
-            cursor += 1;
+            _ => {}
         }
-        if depth != 0 {
-            return None;
-        }
-
-        let content: String = chars[start..cursor].iter().collect();
-        let name_length = identifier_prefix_len(&content);
-        if name_length == 0 {
-            return None;
-        }
-        let name = &content[..name_length];
-        let rest = &content[name_length..];
-        if rest.is_empty() || rest.starts_with(":-") {
-            let value = lookup_variable(name, variables)?;
-            return Some((value, cursor + 1));
-        }
+        cursor += 1;
+    }
+    if depth != 0 {
         return None;
     }
 
-    if !is_variable_start(first) {
+    let content: String = chars[start..cursor].iter().collect();
+    let name_length = identifier_prefix_len(&content);
+    if name_length == 0 {
         return None;
     }
-    let mut cursor = next + 1;
+    let name = &content[..name_length];
+    let rest = &content[name_length..];
+    if rest.is_empty() || rest.starts_with(":-") {
+        let value = lookup_variable(name, variables)?;
+        return Some((value, cursor + 1));
+    }
+    None
+}
+
+/// Expands a `$NAME` expansion whose name starts at `start`.
+fn expand_simple_variable(
+    chars: &[char],
+    start: usize,
+    variables: &HashMap<String, String>,
+) -> Option<(String, usize)> {
+    if !is_variable_start(*chars.get(start)?) {
+        return None;
+    }
+    let mut cursor = start + 1;
     while cursor < chars.len() && is_variable_continue(chars[cursor]) {
         cursor += 1;
     }
-    let name: String = chars[next..cursor].iter().collect();
+    let name: String = chars[start..cursor].iter().collect();
     let value = lookup_variable(&name, variables)?;
     Some((value, cursor))
 }
@@ -702,6 +712,13 @@ fn enclosing_loop_variables(node: Node<'_>, text: &str) -> Vec<String> {
         current = parent.parent();
     }
     variables
+}
+
+/// Whether `raw` can be folded without closing over an enclosing loop variable.
+fn is_foldable_operand(raw: &str, loop_variables: &[String]) -> bool {
+    !loop_variables
+        .iter()
+        .any(|variable| raw_mentions_variable(raw, variable))
 }
 
 /// Whether `raw` contains a `$name` or `${name…}` expansion.

@@ -96,41 +96,16 @@ impl Server {
 
 impl LanguageServer for Server {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
-        let roots = workspace_roots(&params);
-        let watched_files = params
-            .capabilities
-            .workspace
-            .as_ref()
-            .and_then(|workspace| workspace.did_change_watched_files.as_ref());
-        let dynamic_registration = watched_files
-            .and_then(|capability| capability.dynamic_registration)
-            .unwrap_or(false);
-        let relative_pattern_support = watched_files
-            .and_then(|capability| capability.relative_pattern_support)
-            .unwrap_or(false);
-        self.workspace().set_workspace_roots(roots);
+        self.workspace()
+            .set_workspace_roots(workspace_roots(&params));
+        let (dynamic_registration, relative_pattern_support) = watched_file_capabilities(&params);
         self.watched_files_dynamic_registration
             .store(dynamic_registration, Ordering::Relaxed);
         self.relative_pattern_support
             .store(relative_pattern_support, Ordering::Relaxed);
 
         Ok(InitializeResult {
-            capabilities: ServerCapabilities {
-                text_document_sync: Some(TextDocumentSyncCapability::Kind(
-                    TextDocumentSyncKind::FULL,
-                )),
-                folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
-                document_symbol_provider: Some(OneOf::Left(true)),
-                references_provider: Some(OneOf::Left(true)),
-                workspace: Some(WorkspaceServerCapabilities {
-                    workspace_folders: Some(WorkspaceFoldersServerCapabilities {
-                        supported: Some(true),
-                        change_notifications: Some(OneOf::Left(true)),
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            capabilities: server_capabilities(),
             server_info: Some(ServerInfo {
                 name: env!("CARGO_PKG_NAME").to_string(),
                 version: Some(env!("CARGO_PKG_VERSION").to_string()),
@@ -228,6 +203,40 @@ impl LanguageServer for Server {
 
     async fn shutdown(&self) -> Result<()> {
         Ok(())
+    }
+}
+
+/// Extracts watched-file support flags from initialize parameters.
+fn watched_file_capabilities(params: &InitializeParams) -> (bool, bool) {
+    let watched_files = params
+        .capabilities
+        .workspace
+        .as_ref()
+        .and_then(|workspace| workspace.did_change_watched_files.as_ref());
+    let dynamic_registration = watched_files
+        .and_then(|capability| capability.dynamic_registration)
+        .unwrap_or(false);
+    let relative_pattern_support = watched_files
+        .and_then(|capability| capability.relative_pattern_support)
+        .unwrap_or(false);
+    (dynamic_registration, relative_pattern_support)
+}
+
+/// The static capabilities advertised by the language server.
+fn server_capabilities() -> ServerCapabilities {
+    ServerCapabilities {
+        text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+        folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
+        document_symbol_provider: Some(OneOf::Left(true)),
+        references_provider: Some(OneOf::Left(true)),
+        workspace: Some(WorkspaceServerCapabilities {
+            workspace_folders: Some(WorkspaceFoldersServerCapabilities {
+                supported: Some(true),
+                change_notifications: Some(OneOf::Left(true)),
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
     }
 }
 
