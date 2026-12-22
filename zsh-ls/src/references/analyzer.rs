@@ -8,7 +8,7 @@ use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
 use crate::analysis::Analyzer;
-use crate::syntax::{node_text, operands};
+use crate::syntax::{arguments, node_text, operands};
 
 use super::common::{
     Declaration, Extent, GlobImport, Import, ItemReferences, Namespace, Reference,
@@ -83,6 +83,8 @@ pub struct ReferenceAnalyzer {
     declarations: Vec<PendingDeclaration>,
     occurrences: Vec<PendingReference>,
     declared: HashSet<(Namespace, String)>,
+    /// Active function scopes, outwards-in, holding locals declared so far.
+    scopes: Vec<HashSet<String>>,
     pending_imports: Vec<PendingImport>,
     pending_glob_imports: Vec<PendingGlobImport>,
     variable_assignments: HashMap<String, PendingVariableAssignment>,
@@ -267,13 +269,38 @@ impl ReferenceAnalyzer {
         });
     }
 
-    /// Records an occurrence of a name.
+    /// Records an occurrence of a name, unless it resolves to an active local.
     fn refer(&mut self, namespace: Namespace, name: &str, extent: Extent) {
+        if self.resolves_locally(namespace, name) {
+            return;
+        }
         self.occurrences.push(PendingReference {
             namespace,
             name: name.to_string(),
             extent,
         });
+    }
+
+    /// Whether `name` is visible as a local variable in an active function
+    /// scope.
+    fn resolves_locally(&self, namespace: Namespace, name: &str) -> bool {
+        namespace == Namespace::Variable
+            && self.scopes.iter().rev().any(|locals| locals.contains(name))
+    }
+
+    /// Adds names declared by a declaration command to the active function
+    /// scope. The names become visible only after the command's children have
+    /// been visited, so a right-hand side resolves before the new locals.
+    fn leave_declaration(&mut self, node: Node<'_>, text: &str) {
+        let Some(scope) = self.scopes.last_mut() else {
+            return;
+        };
+        if declaration_is_global(node, text) {
+            return;
+        }
+        for name in declaration_variable_names(node, text) {
+            scope.insert(name);
+        }
     }
 
     /// A `function_definition` declares its `name` when it has one; anonymous
@@ -741,6 +768,7 @@ impl Analyzer for ReferenceAnalyzer {
         self.declarations.clear();
         self.occurrences.clear();
         self.declared.clear();
+        self.scopes.clear();
         self.pending_imports.clear();
         self.pending_glob_imports.clear();
         self.variable_assignments.clear();
@@ -752,7 +780,10 @@ impl Analyzer for ReferenceAnalyzer {
 
     fn visit(&mut self, node: Node<'_>, text: &str) {
         match node.kind() {
-            "function_definition" => self.visit_function(node, text),
+            "function_definition" => {
+                self.visit_function(node, text);
+                self.scopes.push(HashSet::new());
+            }
             "command" => self.visit_command(node, text),
             "for_statement" | "terse_for_statement" => self.visit_for(node, text),
             "variable_assignment" => self.visit_assignment(node, text),
@@ -763,6 +794,16 @@ impl Analyzer for ReferenceAnalyzer {
                     self.refer(Namespace::Variable, name, Extent::from_node(node, text));
                 }
             }
+            _ => {}
+        }
+    }
+
+    fn leave(&mut self, node: Node<'_>, text: &str) {
+        match node.kind() {
+            "function_definition" => {
+                self.scopes.pop();
+            }
+            "declaration_command" => self.leave_declaration(node, text),
             _ => {}
         }
     }
@@ -919,6 +960,46 @@ fn assignment_name(assignment: Node<'_>) -> Option<Node<'_>> {
     } else {
         Some(name)
     }
+}
+
+/// Whether a declaration command carries the `-g` global flag.
+fn declaration_is_global(command: Node<'_>, text: &str) -> bool {
+    arguments(command).into_iter().any(|argument| {
+        let argument = node_text(argument, text);
+        argument.starts_with('-') && !argument.starts_with("--") && argument.contains('g')
+    })
+}
+
+/// The variable names declared by a declaration command: assigned names plus
+/// bare operands such as `local X`.
+fn declaration_variable_names(command: Node<'_>, text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut cursor = command.walk();
+    for child in command.named_children(&mut cursor) {
+        if child.kind() != "variable_assignment" {
+            continue;
+        }
+        let Some(name) = assignment_name(child) else {
+            continue;
+        };
+        let name = node_text(name, text);
+        if !name.is_empty() {
+            names.push(name.to_string());
+        }
+    }
+    for operand in operands(command, text) {
+        let name = node_text(operand, text);
+        if is_variable_name(name) {
+            names.push(name.to_string());
+        }
+    }
+    names
+}
+
+/// Whether `name` is a valid variable identifier.
+fn is_variable_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(is_variable_start) && chars.all(is_variable_continue)
 }
 
 /// Whether a node sits at the top level of the program, ignoring wrapper
@@ -1190,6 +1271,133 @@ mod tests {
         assert_eq!(references.len(), 1);
         assert_eq!(references[0].name, "foo");
         assert!(references[0].refs.is_empty());
+    }
+
+    #[test]
+    fn local_references_are_not_top_level_references() {
+        let text = "FOO=1\nfoo() {\n  local FOO=2\n  echo $FOO\n}\necho $FOO\n";
+        assert_eq!(
+            references_of(text),
+            [
+                expected(
+                    Namespace::Variable,
+                    "FOO",
+                    extent((0, 0), (0, 3)),
+                    extent((0, 0), (0, 5)),
+                    &[extent((5, 6), (5, 9))],
+                ),
+                expected(
+                    Namespace::Command,
+                    "foo",
+                    extent((1, 0), (1, 3)),
+                    extent((1, 0), (4, 1)),
+                    &[],
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn local_references_are_not_unresolved() {
+        let text = "foo() {\n  local FOO=1\n  echo $FOO\n}\n";
+        let analyzer = analyzer_of(text);
+        assert!(analyzer.unresolved().iter().all(|reference| {
+            !(reference.namespace == Namespace::Variable && reference.name == "FOO")
+        }));
+    }
+
+    #[test]
+    fn local_visibility_follows_source_order() {
+        let text = "FOO=1\nfoo() {\n  echo $FOO\n  local FOO=2\n  echo $FOO\n}\n";
+        assert_eq!(
+            references_of(text),
+            [
+                expected(
+                    Namespace::Variable,
+                    "FOO",
+                    extent((0, 0), (0, 3)),
+                    extent((0, 0), (0, 5)),
+                    &[extent((2, 8), (2, 11))],
+                ),
+                expected(
+                    Namespace::Command,
+                    "foo",
+                    extent((1, 0), (1, 3)),
+                    extent((1, 0), (5, 1)),
+                    &[],
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn local_declaration_rhs_resolves_before_the_new_local() {
+        let text = "FOO=1\nfoo() {\n  local FOO=$FOO\n  echo $FOO\n}\n";
+        assert_eq!(
+            references_of(text),
+            [
+                expected(
+                    Namespace::Variable,
+                    "FOO",
+                    extent((0, 0), (0, 3)),
+                    extent((0, 0), (0, 5)),
+                    &[extent((2, 13), (2, 16))],
+                ),
+                expected(
+                    Namespace::Command,
+                    "foo",
+                    extent((1, 0), (1, 3)),
+                    extent((1, 0), (4, 1)),
+                    &[],
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn local_declaration_inside_transparent_block_is_visible_afterwards() {
+        let text = "foo() {\n  if true; then\n    local X\n  fi\n  echo $X\n}\n";
+        let analyzer = analyzer_of(text);
+        assert!(analyzer.unresolved().iter().all(|reference| {
+            !(reference.namespace == Namespace::Variable && reference.name == "X")
+        }));
+    }
+
+    #[test]
+    fn function_locals_do_not_leak_out_of_scope() {
+        let text = "foo() {\n  local X=1\n  echo $X\n}\nbar() {\n  echo $X\n}\n";
+        let analyzer = analyzer_of(text);
+        let unresolved: Vec<&UnresolvedReference> = analyzer
+            .unresolved()
+            .iter()
+            .filter(|reference| reference.namespace == Namespace::Variable && reference.name == "X")
+            .collect();
+        assert_eq!(unresolved.len(), 1);
+        assert_eq!(unresolved[0].reference.extent, extent((5, 8), (5, 9)));
+    }
+
+    #[test]
+    fn global_declaration_command_does_not_shadow_top_level() {
+        let text = "FOO=1\nfoo() {\n  typeset -g FOO=2\n  echo $FOO\n}\n";
+        assert_eq!(
+            references_of(text),
+            [
+                expected(
+                    Namespace::Variable,
+                    "FOO",
+                    extent((0, 0), (0, 3)),
+                    extent((0, 0), (0, 5)),
+                    &[extent((3, 8), (3, 11))],
+                ),
+                expected(
+                    Namespace::Command,
+                    "foo",
+                    extent((1, 0), (1, 3)),
+                    extent((1, 0), (4, 1)),
+                    &[],
+                ),
+            ]
+        );
     }
 
     #[test]

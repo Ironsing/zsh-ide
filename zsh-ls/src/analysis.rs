@@ -17,8 +17,11 @@ pub trait Analyzer {
     /// Drops everything learned from the previous tree.
     fn reset(&mut self);
 
-    /// Consumes one node of the document's tree.
+    /// Consumes one node of the document's tree, before its children.
     fn visit(&mut self, node: Node<'_>, text: &str);
+
+    /// Consumes one node of the document's tree, after its children.
+    fn leave(&mut self, node: Node<'_>, text: &str);
 }
 
 /// The analyses kept for a single document.
@@ -126,6 +129,10 @@ fn visit(cursor: &mut TreeCursor<'_>, text: &str, analyzers: &mut [&mut dyn Anal
         }
         cursor.goto_parent();
     }
+
+    for analyzer in analyzers.iter_mut() {
+        analyzer.leave(node, text);
+    }
 }
 
 #[cfg(test)]
@@ -143,6 +150,51 @@ mod tests {
 
     fn uri(path: &str) -> Uri {
         format!("file://{path}").parse().expect("valid uri")
+    }
+
+    #[derive(Default)]
+    struct RecordingAnalyzer {
+        events: Vec<String>,
+    }
+
+    impl Analyzer for RecordingAnalyzer {
+        fn reset(&mut self) {
+            self.events.clear();
+        }
+
+        fn visit(&mut self, node: Node<'_>, _text: &str) {
+            self.events.push(format!("visit {}", node.kind()));
+        }
+
+        fn leave(&mut self, node: Node<'_>, _text: &str) {
+            self.events.push(format!("leave {}", node.kind()));
+        }
+    }
+
+    #[test]
+    fn leave_runs_after_children() {
+        let text = "foo() {\n  echo hi\n}\n";
+        let tree = parse(text);
+        let mut analyzer = RecordingAnalyzer::default();
+        run(&tree, text, &mut [&mut analyzer]);
+
+        let events = &analyzer.events;
+        let function_visit = events
+            .iter()
+            .position(|event| event == "visit function_definition")
+            .expect("function visited");
+        let child_visit = events
+            .iter()
+            .position(|event| event == "visit command")
+            .expect("child visited");
+        let function_leave = events
+            .iter()
+            .position(|event| event == "leave function_definition")
+            .expect("function left");
+
+        assert!(function_visit < child_visit);
+        assert!(child_visit < function_leave);
+        assert_eq!(events.last().map(String::as_str), Some("leave program"));
     }
 
     fn symbol_names(store: &AnalysisStore, path: &str) -> Vec<String> {

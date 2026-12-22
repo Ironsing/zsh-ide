@@ -53,6 +53,8 @@ impl Analyzer for FoldingAnalyzer {
         self.seen.clear();
     }
 
+    fn leave(&mut self, _node: Node<'_>, _text: &str) {}
+
     fn visit(&mut self, node: Node<'_>, _text: &str) {
         if !FOLDABLE_NODE_KINDS.contains(&node.kind()) {
             return;

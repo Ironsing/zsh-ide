@@ -113,6 +113,8 @@ impl Analyzer for SymbolAnalyzer {
             _ => {}
         }
     }
+
+    fn leave(&mut self, _node: Node<'_>, _text: &str) {}
 }
 
 /// Whether a `declaration_command` carries the `-A` flag, which declares the
