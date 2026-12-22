@@ -4,6 +4,9 @@ use std::env;
 use std::path::{Component, Path, PathBuf};
 
 use tower_lsp_server::ls_types::{Location, Position, Range, Uri};
+use tree_sitter::Node;
+
+use crate::syntax::position;
 
 /// The range of a name in a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +20,24 @@ impl Extent {
     pub fn contains(&self, position: Position) -> bool {
         (self.start.line, self.start.character) <= (position.line, position.character)
             && (position.line, position.character) < (self.end.line, self.end.character)
+    }
+
+    /// The [`Extent`] covering a node.
+    pub(super) fn from_node(node: Node<'_>, text: &str) -> Self {
+        Self {
+            start: position(node.start_byte(), text),
+            end: position(node.end_byte(), text),
+        }
+    }
+
+    /// The [`Extent`] covering the first `len` bytes of a node, clamped to the node.
+    pub(super) fn prefix(node: Node<'_>, len: usize, text: &str) -> Self {
+        let start = node.start_byte();
+        let len = len.min(node.end_byte() - start);
+        Self {
+            start: position(start, text),
+            end: position(start + len, text),
+        }
     }
 }
 

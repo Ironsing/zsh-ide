@@ -54,6 +54,20 @@ fn collect_zsh_ish_files(directory: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Collects zsh-ish file URIs under `roots`, sorted and deduplicated.
+fn zsh_ish_uris_in_roots(roots: &[Uri]) -> Vec<Uri> {
+    let mut paths = Vec::new();
+    for root in roots {
+        let Some(root_path) = root.to_file_path() else {
+            continue;
+        };
+        collect_zsh_ish_files(root_path.as_ref(), &mut paths);
+    }
+    paths.sort();
+    paths.dedup();
+    paths.into_iter().filter_map(Uri::from_file_path).collect()
+}
+
 /// The documents and analyses known to the server.
 #[derive(Debug, Default)]
 pub struct Workspace {
@@ -85,7 +99,7 @@ impl Workspace {
 
         self.apply_workspace_root_changes(&added, &removed);
         let mut missing = self.unload_removed_dependencies(&removed);
-        let to_analyze = self.load_candidates_for_analysis(self.zsh_ish_uris_in_roots(&added));
+        let to_analyze = self.load_candidates_for_analysis(zsh_ish_uris_in_roots(&added));
         missing.extend(self.analyze_documents(to_analyze));
         self.analyze_missing_imports(missing);
         self.prune_unreachable_dependencies();
@@ -224,20 +238,7 @@ impl Workspace {
     }
 
     fn zsh_ish_workspace_uris(&self) -> Vec<Uri> {
-        self.zsh_ish_uris_in_roots(&self.workspace_roots)
-    }
-
-    fn zsh_ish_uris_in_roots(&self, roots: &[Uri]) -> Vec<Uri> {
-        let mut paths = Vec::new();
-        for root in roots {
-            let Some(root_path) = root.to_file_path() else {
-                continue;
-            };
-            collect_zsh_ish_files(root_path.as_ref(), &mut paths);
-        }
-        paths.sort();
-        paths.dedup();
-        paths.into_iter().filter_map(Uri::from_file_path).collect()
+        zsh_ish_uris_in_roots(&self.workspace_roots)
     }
 
     fn path_is_in_workspace(&self, path: &Path) -> bool {

@@ -8,7 +8,7 @@ use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
 use crate::analysis::Analyzer;
-use crate::syntax::{node_text, operands, position};
+use crate::syntax::{node_text, operands};
 
 use super::common::{
     Declaration, Extent, GlobImport, Import, ItemReferences, Namespace, Reference,
@@ -289,8 +289,8 @@ impl ReferenceAnalyzer {
         self.declare(
             Namespace::Command,
             name_text,
-            node_extent(name, text),
-            node_extent(node, text),
+            Extent::from_node(name, text),
+            Extent::from_node(node, text),
         );
     }
 
@@ -314,7 +314,7 @@ impl ReferenceAnalyzer {
             return;
         }
         if !name.is_empty() {
-            self.refer(Namespace::Command, name, node_extent(word, text));
+            self.refer(Namespace::Command, name, Extent::from_node(word, text));
         }
     }
 
@@ -379,7 +379,7 @@ impl ReferenceAnalyzer {
 
     /// An `alias` command declares one name per `name=value` operand.
     fn visit_alias(&mut self, command: Node<'_>, text: &str) {
-        let body = node_extent(command, text);
+        let body = Extent::from_node(command, text);
         for operand in operands(command, text) {
             let Some(word) = alias_name_word(operand) else {
                 continue;
@@ -395,7 +395,7 @@ impl ReferenceAnalyzer {
             self.declare(
                 Namespace::Command,
                 name,
-                prefix_extent(word, name.len(), text),
+                Extent::prefix(word, name.len(), text),
                 body,
             );
         }
@@ -432,8 +432,8 @@ impl ReferenceAnalyzer {
         self.declare(
             Namespace::Variable,
             name,
-            node_extent(name_node, text),
-            node_extent(node, text),
+            Extent::from_node(name_node, text),
+            Extent::from_node(node, text),
         );
     }
 
@@ -444,7 +444,7 @@ impl ReferenceAnalyzer {
         if name.is_empty() {
             return;
         }
-        self.refer(Namespace::Variable, name, node_extent(node, text));
+        self.refer(Namespace::Variable, name, Extent::from_node(node, text));
     }
 }
 
@@ -758,7 +758,7 @@ impl Analyzer for ReferenceAnalyzer {
             "word" if is_arithmetic_identifier(node) => {
                 let name = node_text(node, text);
                 if !name.is_empty() {
-                    self.refer(Namespace::Variable, name, node_extent(node, text));
+                    self.refer(Namespace::Variable, name, Extent::from_node(node, text));
                 }
             }
             _ => {}
@@ -954,24 +954,6 @@ fn literal_word(command_name: Node<'_>) -> Option<Node<'_>> {
     let mut children = command_name.named_children(&mut cursor);
     let child = children.next()?;
     (child.kind() == "word" && children.next().is_none()).then_some(child)
-}
-
-/// The [`Extent`] covering a node.
-fn node_extent(node: Node<'_>, text: &str) -> Extent {
-    Extent {
-        start: position(node.start_byte(), text),
-        end: position(node.end_byte(), text),
-    }
-}
-
-/// The [`Extent`] covering the first `len` bytes of a node, clamped to the node.
-fn prefix_extent(node: Node<'_>, len: usize, text: &str) -> Extent {
-    let start = node.start_byte();
-    let len = len.min(node.end_byte() - start);
-    Extent {
-        start: position(start, text),
-        end: position(start + len, text),
-    }
 }
 
 #[cfg(test)]

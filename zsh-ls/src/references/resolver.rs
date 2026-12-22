@@ -22,6 +22,34 @@ struct DocumentFacts {
     unresolved: Vec<UnresolvedReference>,
 }
 
+impl DocumentFacts {
+    /// All resolved targets of this document's literal and glob imports.
+    fn import_targets(&self) -> Vec<Uri> {
+        let mut targets = Vec::new();
+        let mut seen = HashSet::new();
+
+        for import in &self.imports {
+            for path in &import.paths {
+                let Some(target) = resolve_import_uri(&import.uri, path) else {
+                    continue;
+                };
+                if seen.insert(target.clone()) {
+                    targets.push(target);
+                }
+            }
+        }
+        for glob_import in &self.glob_imports {
+            for target in expand_glob_import(&glob_import.uri, &glob_import.glob) {
+                if seen.insert(target.clone()) {
+                    targets.push(target);
+                }
+            }
+        }
+
+        targets
+    }
+}
+
 /// Resolves references across multiple files, with rules about what imports may
 /// be followed.
 ///
@@ -45,7 +73,7 @@ impl ReferenceResolver {
             glob_imports: results.glob_imports.to_vec(),
             unresolved: results.unresolved.to_vec(),
         };
-        let targets = import_targets(&facts);
+        let targets = facts.import_targets();
         self.documents.insert(uri.clone(), facts);
         self.graph.set_imports(uri.clone(), targets);
         self.resolve();
@@ -158,32 +186,6 @@ fn resolved_edges(
         edges.insert((*uri).clone(), targets);
     }
     edges
-}
-
-/// All resolved targets of a document's literal and glob imports.
-fn import_targets(facts: &DocumentFacts) -> Vec<Uri> {
-    let mut targets = Vec::new();
-    let mut seen = HashSet::new();
-
-    for import in &facts.imports {
-        for path in &import.paths {
-            let Some(target) = resolve_import_uri(&import.uri, path) else {
-                continue;
-            };
-            if seen.insert(target.clone()) {
-                targets.push(target);
-            }
-        }
-    }
-    for glob_import in &facts.glob_imports {
-        for target in expand_glob_import(&glob_import.uri, &glob_import.glob) {
-            if seen.insert(target.clone()) {
-                targets.push(target);
-            }
-        }
-    }
-
-    targets
 }
 
 /// The documents visible from each document within its import chain.
