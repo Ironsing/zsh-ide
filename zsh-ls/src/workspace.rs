@@ -237,10 +237,12 @@ impl Workspace {
         }
     }
 
+    /// Collects zsh-ish file URIs under all workspace roots.
     fn zsh_ish_workspace_uris(&self) -> Vec<Uri> {
         zsh_ish_uris_in_roots(&self.workspace_roots)
     }
 
+    /// Whether `path` lies under one of the workspace roots.
     fn path_is_in_workspace(&self, path: &Path) -> bool {
         self.workspace_roots.iter().any(|root| {
             root.to_file_path()
@@ -262,6 +264,10 @@ impl Workspace {
         }
     }
 
+    /// Removes a document from the document store and its analysis.
+    ///
+    /// Returns import targets that still need analysis, or an empty vector if
+    /// no document was loaded for `uri`.
     fn remove_document(&mut self, uri: &Uri) -> Vec<Uri> {
         if self.documents.close(uri).is_some() || self.documents.unload(uri).is_some() {
             self.analyses.close(uri)

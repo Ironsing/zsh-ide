@@ -1,3 +1,5 @@
+//! Implements the language server: responds to LSP requests and handles LSP notifications.
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{RwLock, RwLockWriteGuard};
 

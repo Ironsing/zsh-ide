@@ -190,6 +190,8 @@ pub(super) fn matches_component(pattern: &str, name: &str) -> bool {
 
 /// Matches `name` against a single-component glob pattern.
 fn wildcard_match(pattern: &[char], name: &[char]) -> bool {
+    /// Matches the remaining pattern and name from their current positions,
+    /// memoizing results by position.
     fn go(
         pattern: &[char],
         name: &[char],

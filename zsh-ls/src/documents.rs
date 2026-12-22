@@ -340,6 +340,7 @@ impl DocumentStore {
         self.documents.is_empty()
     }
 
+    /// Writes an event kind, and the store's current contents, to stderr.
     fn trace(&self, event: &str) {
         eprintln!("zsh-lsp: {event}\n{}", self);
     }

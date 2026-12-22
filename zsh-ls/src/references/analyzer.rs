@@ -673,10 +673,12 @@ fn identifier_prefix_len(value: &str) -> usize {
     length
 }
 
+/// Whether `ch` can start a variable name.
 fn is_variable_start(ch: char) -> bool {
     ch == '_' || ch.is_ascii_alphabetic()
 }
 
+/// Whether `ch` can continue a variable name.
 fn is_variable_continue(ch: char) -> bool {
     ch == '_' || ch.is_ascii_alphanumeric()
 }
