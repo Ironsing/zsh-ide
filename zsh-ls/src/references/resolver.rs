@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 
 use tower_lsp_server::ls_types::{Location, Position, Uri};
 
-use super::common::{
+use super::graph::ImportGraph;
+use super::helpers::{
     GlobImport, Import, ItemReferences, Namespace, ReferenceResults, UnresolvedReference,
     expand_braces, has_wildcard, literal_path, matches_component, normalize_path,
     self_directory_path,
 };
-use super::graph::ImportGraph;
 
 /// One document's contribution to cross-document resolution.
 #[derive(Debug, Clone)]
@@ -434,7 +434,7 @@ mod tests {
     use tower_lsp_server::ls_types::{Location, Position, Uri};
     use tree_sitter::{Parser, Tree};
 
-    use super::super::common::{Extent, self_directory_path};
+    use super::super::helpers::{Extent, self_directory_path};
     use super::resolve_import_uri;
     use super::*;
     use crate::analysis::{Analyzer, DocumentContext};

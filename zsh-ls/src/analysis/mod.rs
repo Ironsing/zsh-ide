@@ -3,7 +3,7 @@
 //! Every analysis is an [`Analyzer`], which is passed each node of the tree
 //! in document order. One traversal of the parse tree runs every analyzer.
 
-pub(crate) mod syntax;
+pub(crate) mod helpers;
 
 use std::collections::HashMap;
 

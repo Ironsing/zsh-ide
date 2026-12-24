@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
-use crate::analysis::syntax::{node_text, operands};
+use crate::analysis::helpers::{node_text, operands};
 use crate::analysis::{Analyzer, DocumentContext};
 
-use super::common::{
+use super::helpers::{
     Declaration, Extent, GlobImport, Import, ItemReferences, Namespace, Reference,
     ReferenceResults, UnresolvedReference, assignment_name, declaration_is_global, declared_locals,
     is_arithmetic_identifier, is_variable_continue, is_variable_start, literal_path,

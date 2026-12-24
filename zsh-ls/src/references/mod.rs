@@ -9,16 +9,16 @@
 //! Names live in two namespaces: commands (functions and aliases) and
 //! variables. Clearly a function `foo` and a variable `foo` are different items.
 
-mod common;
 mod global;
 mod graph;
+mod helpers;
 mod local;
 mod resolver;
 
 pub use global::GlobalReferenceAnalyzer;
 pub use local::LocalReferenceAnalyzer;
 // Keeps the shared reference model reachable from the references module.
-#[allow(unused_imports)]
-pub use common::*;
 pub use graph::ImportGraph;
+#[allow(unused_imports)]
+pub use helpers::*;
 pub use resolver::GlobalReferenceResolver;

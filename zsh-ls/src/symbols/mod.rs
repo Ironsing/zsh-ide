@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use tower_lsp_server::ls_types::{DocumentSymbol, Range, SymbolKind};
 use tree_sitter::Node;
 
-use crate::analysis::syntax::{
+use crate::analysis::helpers::{
     arguments, command_name, node_prefix_range, node_range, node_text, operands, position,
 };
 use crate::analysis::{Analyzer, DocumentContext};
