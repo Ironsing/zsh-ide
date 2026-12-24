@@ -97,30 +97,11 @@ impl LocalReferenceAnalyzer {
         };
         self.pending[index].refs.push(extent);
     }
-    /// Records redeclarations of names already bound in the innermost function
-    /// frame. Names in outer frames are shadowed instead of referenced.
-    fn visit_declaration(&mut self, command: Node<'_>, text: &str) {
-        let Some(scope) = self.scopes.last() else {
-            return;
-        };
-        if declaration_is_global(command, text) {
-            return;
-        }
-        let existing: Vec<(Extent, usize)> = declared_locals(command, text)
-            .into_iter()
-            .filter_map(|declaration| {
-                let index = scope.get(&declaration.name).copied()?;
-                Some((declaration.name_extent, index))
-            })
-            .collect();
-        for (extent, index) in existing {
-            self.pending[index].refs.push(extent);
-        }
-    }
-
-    /// Adds newly declared names to the innermost function frame. The names
-    /// become visible only after the command's children have been visited, so a
-    /// right-hand side resolves before the new locals.
+    /// Starts a new item for each declaration in the command and binds the
+    /// name to it in the innermost function frame, shadowing any earlier
+    /// declaration of the same name there. The names become visible only after
+    /// the command's children have been visited, so a right-hand side resolves
+    /// before the new locals.
     fn leave_declaration(&mut self, command: Node<'_>, text: &str) {
         if self.scopes.is_empty() || declaration_is_global(command, text) {
             return;
@@ -130,12 +111,10 @@ impl LocalReferenceAnalyzer {
             let existing = self
                 .scopes
                 .last()
-                .and_then(|scope| scope.get(&declaration.name).copied());
+                .and_then(|scope| scope.get(&declaration.name).copied())
+                .filter(|index| created.contains(index));
             match existing {
-                Some(index) if created.contains(&index) => {
-                    self.pending[index].refs.push(declaration.name_extent);
-                }
-                Some(_) => {}
+                Some(index) => self.pending[index].refs.push(declaration.name_extent),
                 None => {
                     let index = self.pending.len();
                     self.pending.push(PendingLocalItem {
@@ -191,7 +170,6 @@ impl Analyzer for LocalReferenceAnalyzer {
     fn visit(&mut self, node: Node<'_>, text: &str) {
         match node.kind() {
             "function_definition" => self.scopes.push(HashMap::new()),
-            "declaration_command" => self.visit_declaration(node, text),
             "variable_assignment" => self.visit_assignment(node, text),
             "simple_variable_name" => self.visit_variable_name(node, text),
             "word" if is_arithmetic_identifier(node) => {
@@ -401,16 +379,97 @@ mod tests {
     }
 
     #[test]
-    fn redeclaration_references_existing_local_without_creating_an_item() {
-        let text = "foo() {\n  local X=1\n  local X=2\n}\n";
+    fn redeclaration_starts_a_new_item() {
+        let text = concat!(
+            "foo() {\n",
+            "  local X=1\n",
+            "  echo $X\n",
+            "  local X=2\n",
+            "  echo $X\n",
+            "}\n",
+        );
         assert_eq!(
             references_of(text),
-            [expected(
-                "X",
-                extent((1, 8), (1, 9)),
-                extent((1, 8), (1, 11)),
-                &[extent((2, 8), (2, 9))],
-            )]
+            [
+                expected(
+                    "X",
+                    extent((1, 8), (1, 9)),
+                    extent((1, 8), (1, 11)),
+                    &[extent((2, 8), (2, 9))],
+                ),
+                expected(
+                    "X",
+                    extent((3, 8), (3, 9)),
+                    extent((3, 8), (3, 11)),
+                    &[extent((4, 8), (4, 9))],
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn redeclaration_rhs_references_the_previous_binding() {
+        let text = concat!(
+            "foo() {\n",
+            "  local X=1\n",
+            "  local X=$X\n",
+            "  echo $X\n",
+            "}\n",
+        );
+        assert_eq!(
+            references_of(text),
+            [
+                expected(
+                    "X",
+                    extent((1, 8), (1, 9)),
+                    extent((1, 8), (1, 11)),
+                    &[extent((2, 11), (2, 12))],
+                ),
+                expected(
+                    "X",
+                    extent((2, 8), (2, 9)),
+                    extent((2, 8), (2, 12)),
+                    &[extent((3, 8), (3, 9))],
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn references_at_selects_the_redeclaration_under_the_cursor() {
+        let text = concat!(
+            "foo() {\n",
+            "  local X=1\n",
+            "  echo $X\n",
+            "  local X=2\n",
+            "  echo $X\n",
+            "}\n",
+        );
+        let tree = parse(text);
+        let mut analyzer = LocalReferenceAnalyzer::default();
+        analyzer.reset();
+        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
+        let uri = uri("/tmp/a.zsh");
+        analyzer.finish(&uri);
+
+        let location = |start: (u32, u32), end: (u32, u32)| Location {
+            uri: uri.clone(),
+            range: extent(start, end).into(),
+        };
+        let first = Position::new(1, 8);
+        let second = Position::new(3, 8);
+
+        assert_eq!(
+            analyzer.references_at(&uri, first, true),
+            Some(vec![location((1, 8), (1, 9)), location((2, 8), (2, 9)),])
+        );
+        assert_eq!(
+            analyzer.references_at(&uri, Position::new(2, 8), true),
+            Some(vec![location((1, 8), (1, 9)), location((2, 8), (2, 9)),])
+        );
+        assert_eq!(
+            analyzer.references_at(&uri, second, true),
+            Some(vec![location((3, 8), (3, 9)), location((4, 8), (4, 9)),])
         );
     }
 
