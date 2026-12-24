@@ -142,6 +142,11 @@ impl AnalysisStore {
             ..Default::default()
         })
     }
+
+    /// The declaration location for the item at `position` in `uri`.
+    pub fn definition_at(&self, uri: &Uri, position: Position) -> Option<Location> {
+        self.references_at(uri, position, true)?.into_iter().next()
+    }
 }
 
 /// Runs every analyzer over the tree, one node at a time.
@@ -448,6 +453,40 @@ mod tests {
     }
 
     #[test]
+    fn definition_at_finds_local_declaration() {
+        let text = "foo() {\n  local FOO=2\n  echo $FOO\n}\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let definition = store
+            .definition_at(
+                &uri,
+                Position {
+                    line: 2,
+                    character: 9,
+                },
+            )
+            .expect("definition recorded");
+        assert_eq!(
+            definition,
+            Location {
+                uri,
+                range: tower_lsp_server::ls_types::Range {
+                    start: Position {
+                        line: 1,
+                        character: 8,
+                    },
+                    end: Position {
+                        line: 1,
+                        character: 11,
+                    },
+                },
+            }
+        );
+    }
+
+    #[test]
     fn rename_at_edits_cross_file_declaration_and_references() {
         let main_uri = uri("/tmp/main.zsh");
         let lib_uri = uri("/tmp/lib.zsh");
@@ -508,6 +547,43 @@ mod tests {
     }
 
     #[test]
+    fn definition_at_finds_cross_file_declaration() {
+        let main_uri = uri("/tmp/main.zsh");
+        let lib_uri = uri("/tmp/lib.zsh");
+        let main_text = "source ./lib.zsh\necho $FOO\n";
+        let lib_text = "FOO=1\n";
+        let mut store = AnalysisStore::default();
+        store.analyze(&lib_uri, &parse(lib_text), lib_text);
+        store.analyze(&main_uri, &parse(main_text), main_text);
+
+        let definition = store
+            .definition_at(
+                &main_uri,
+                Position {
+                    line: 1,
+                    character: 6,
+                },
+            )
+            .expect("definition recorded");
+        assert_eq!(
+            definition,
+            Location {
+                uri: lib_uri,
+                range: tower_lsp_server::ls_types::Range {
+                    start: Position {
+                        line: 0,
+                        character: 0,
+                    },
+                    end: Position {
+                        line: 0,
+                        character: 3,
+                    },
+                },
+            }
+        );
+    }
+
+    #[test]
     fn unanalyzed_document_has_no_results() {
         let store = AnalysisStore::default();
         let uri = uri("/tmp/missing.zsh");
@@ -535,6 +611,17 @@ mod tests {
                         character: 0,
                     },
                     "BAR",
+                )
+                .is_none()
+        );
+        assert!(
+            store
+                .definition_at(
+                    &uri,
+                    Position {
+                        line: 0,
+                        character: 0,
+                    },
                 )
                 .is_none()
         );

@@ -390,6 +390,11 @@ impl Workspace {
     pub fn rename(&self, uri: &Uri, position: Position, new_name: &str) -> Option<WorkspaceEdit> {
         self.analyses.rename_at(uri, position, new_name)
     }
+
+    /// The declaration location for the item at `position` in `uri`.
+    pub fn definition(&self, uri: &Uri, position: Position) -> Option<Location> {
+        self.analyses.definition_at(uri, position)
+    }
 }
 
 #[cfg(test)]

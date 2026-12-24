@@ -4,16 +4,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{RwLock, RwLockWriteGuard};
 
 use tower_lsp_server::jsonrpc::Result;
+use tower_lsp_server::ls_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp_server::ls_types::{
-    DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
+    DeclarationCapability, DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
     DidChangeWatchedFilesRegistrationOptions, DidChangeWorkspaceFoldersParams,
     DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentSymbolParams,
     DocumentSymbolResponse, FileSystemWatcher, FoldingRange, FoldingRangeParams,
-    FoldingRangeProviderCapability, GlobPattern, InitializeParams, InitializeResult,
-    InitializedParams, Location, OneOf, ReferenceParams, Registration, RelativePattern,
-    RenameParams, ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
-    Unregistration, Uri, WatchKind, WorkspaceEdit, WorkspaceFoldersServerCapabilities,
-    WorkspaceServerCapabilities,
+    FoldingRangeProviderCapability, GlobPattern, GotoDefinitionParams, GotoDefinitionResponse,
+    InitializeParams, InitializeResult, InitializedParams, Location, OneOf, ReferenceParams,
+    Registration, RelativePattern, RenameParams, ServerCapabilities, ServerInfo,
+    TextDocumentSyncCapability, TextDocumentSyncKind, Unregistration, Uri, WatchKind,
+    WorkspaceEdit, WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
 };
 use tower_lsp_server::{Client, LanguageServer};
 
@@ -203,6 +204,34 @@ impl LanguageServer for Server {
         ))
     }
 
+    async fn goto_declaration(
+        &self,
+        params: GotoDeclarationParams,
+    ) -> Result<Option<GotoDeclarationResponse>> {
+        let position = params.text_document_position_params.position;
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace
+            .definition(
+                &params.text_document_position_params.text_document.uri,
+                position,
+            )
+            .map(GotoDeclarationResponse::Scalar))
+    }
+
+    async fn goto_definition(
+        &self,
+        params: GotoDefinitionParams,
+    ) -> Result<Option<GotoDefinitionResponse>> {
+        let position = params.text_document_position_params.position;
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace
+            .definition(
+                &params.text_document_position_params.text_document.uri,
+                position,
+            )
+            .map(GotoDefinitionResponse::Scalar))
+    }
+
     async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
         let position = params.text_document_position.position;
         let workspace = self.workspace.read().expect("workspace lock poisoned");
@@ -241,6 +270,8 @@ fn server_capabilities() -> ServerCapabilities {
         folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
         document_symbol_provider: Some(OneOf::Left(true)),
         rename_provider: Some(OneOf::Left(true)),
+        definition_provider: Some(OneOf::Left(true)),
+        declaration_provider: Some(DeclarationCapability::Simple(true)),
         references_provider: Some(OneOf::Left(true)),
         workspace: Some(WorkspaceServerCapabilities {
             workspace_folders: Some(WorkspaceFoldersServerCapabilities {
@@ -347,6 +378,17 @@ mod tests {
             },
             new_name: new_name.to_string(),
             work_done_progress_params: WorkDoneProgressParams::default(),
+        }
+    }
+
+    fn goto_definition_params(path: &str, line: u32, character: u32) -> GotoDefinitionParams {
+        GotoDefinitionParams {
+            text_document_position_params: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri(path) },
+                position: Position { line, character },
+            },
+            work_done_progress_params: WorkDoneProgressParams::default(),
+            partial_result_params: PartialResultParams::default(),
         }
     }
 
@@ -481,6 +523,59 @@ mod tests {
                 new_text: "BAR".to_string(),
             }]
         );
+    }
+
+    #[tokio::test]
+    async fn initialize_advertises_definition_and_declaration() {
+        let result = Server::new()
+            .initialize(InitializeParams::default())
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(
+            result.capabilities.definition_provider,
+            Some(OneOf::Left(true))
+        );
+        assert_eq!(
+            result.capabilities.declaration_provider,
+            Some(DeclarationCapability::Simple(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn goto_definition_and_declaration_find_cross_file_declaration() {
+        let server = Server::new();
+        open(&server, "/tmp/lib.zsh", "FOO=1\n");
+        open(&server, "/tmp/main.zsh", "source ./lib.zsh\necho $FOO\n");
+
+        let expected = Location {
+            uri: uri("/tmp/lib.zsh"),
+            range: Range {
+                start: Position {
+                    line: 0,
+                    character: 0,
+                },
+                end: Position {
+                    line: 0,
+                    character: 3,
+                },
+            },
+        };
+
+        let definition = server
+            .goto_definition(goto_definition_params("/tmp/main.zsh", 1, 6))
+            .await
+            .expect("request succeeds");
+        assert_eq!(
+            definition,
+            Some(GotoDefinitionResponse::Scalar(expected.clone()))
+        );
+
+        let declaration = server
+            .goto_declaration(goto_definition_params("/tmp/main.zsh", 1, 6))
+            .await
+            .expect("request succeeds");
+        assert_eq!(declaration, Some(GotoDeclarationResponse::Scalar(expected)));
     }
 
     #[tokio::test]
