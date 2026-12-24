@@ -8,13 +8,14 @@ use tower_lsp_server::ls_types::request::{GotoDeclarationParams, GotoDeclaration
 use tower_lsp_server::ls_types::{
     DeclarationCapability, DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
     DidChangeWatchedFilesRegistrationOptions, DidChangeWorkspaceFoldersParams,
-    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentSymbolParams,
-    DocumentSymbolResponse, FileSystemWatcher, FoldingRange, FoldingRangeParams,
-    FoldingRangeProviderCapability, GlobPattern, GotoDefinitionParams, GotoDefinitionResponse,
-    InitializeParams, InitializeResult, InitializedParams, Location, OneOf, ReferenceParams,
-    Registration, RelativePattern, RenameParams, ServerCapabilities, ServerInfo,
-    TextDocumentSyncCapability, TextDocumentSyncKind, Unregistration, Uri, WatchKind,
-    WorkspaceEdit, WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentHighlight,
+    DocumentHighlightParams, DocumentSymbolParams, DocumentSymbolResponse, FileSystemWatcher,
+    FoldingRange, FoldingRangeParams, FoldingRangeProviderCapability, GlobPattern,
+    GotoDefinitionParams, GotoDefinitionResponse, InitializeParams, InitializeResult,
+    InitializedParams, Location, OneOf, ReferenceParams, Registration, RelativePattern,
+    RenameParams, ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
+    Unregistration, Uri, WatchKind, WorkspaceEdit, WorkspaceFoldersServerCapabilities,
+    WorkspaceServerCapabilities,
 };
 use tower_lsp_server::{Client, LanguageServer};
 
@@ -232,6 +233,18 @@ impl LanguageServer for Server {
             .map(GotoDefinitionResponse::Scalar))
     }
 
+    async fn document_highlight(
+        &self,
+        params: DocumentHighlightParams,
+    ) -> Result<Option<Vec<DocumentHighlight>>> {
+        let position = params.text_document_position_params.position;
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace.document_highlights(
+            &params.text_document_position_params.text_document.uri,
+            position,
+        ))
+    }
+
     async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
         let position = params.text_document_position.position;
         let workspace = self.workspace.read().expect("workspace lock poisoned");
@@ -272,6 +285,7 @@ fn server_capabilities() -> ServerCapabilities {
         rename_provider: Some(OneOf::Left(true)),
         definition_provider: Some(OneOf::Left(true)),
         declaration_provider: Some(DeclarationCapability::Simple(true)),
+        document_highlight_provider: Some(OneOf::Left(true)),
         references_provider: Some(OneOf::Left(true)),
         workspace: Some(WorkspaceServerCapabilities {
             workspace_folders: Some(WorkspaceFoldersServerCapabilities {
@@ -345,9 +359,10 @@ fn zsh_ish_watchers(roots: &[Uri], relative_pattern_support: bool) -> Vec<FileSy
 mod tests {
     use super::*;
     use tower_lsp_server::ls_types::{
-        FileChangeType, FileEvent, PartialResultParams, Position, Range, ReferenceContext,
-        SymbolKind, TextDocumentIdentifier, TextDocumentItem, TextDocumentPositionParams, TextEdit,
-        Uri, WorkDoneProgressParams, WorkspaceFolder, WorkspaceFoldersChangeEvent,
+        DocumentHighlightKind, FileChangeType, FileEvent, PartialResultParams, Position, Range,
+        ReferenceContext, SymbolKind, TextDocumentIdentifier, TextDocumentItem,
+        TextDocumentPositionParams, TextEdit, Uri, WorkDoneProgressParams, WorkspaceFolder,
+        WorkspaceFoldersChangeEvent,
     };
 
     fn uri(path: &str) -> Uri {
@@ -383,6 +398,17 @@ mod tests {
 
     fn goto_definition_params(path: &str, line: u32, character: u32) -> GotoDefinitionParams {
         GotoDefinitionParams {
+            text_document_position_params: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri(path) },
+                position: Position { line, character },
+            },
+            work_done_progress_params: WorkDoneProgressParams::default(),
+            partial_result_params: PartialResultParams::default(),
+        }
+    }
+
+    fn document_highlight_params(path: &str, line: u32, character: u32) -> DocumentHighlightParams {
+        DocumentHighlightParams {
             text_document_position_params: TextDocumentPositionParams {
                 text_document: TextDocumentIdentifier { uri: uri(path) },
                 position: Position { line, character },
@@ -576,6 +602,62 @@ mod tests {
             .await
             .expect("request succeeds");
         assert_eq!(declaration, Some(GotoDeclarationResponse::Scalar(expected)));
+    }
+
+    #[tokio::test]
+    async fn initialize_advertises_document_highlights() {
+        let result = Server::new()
+            .initialize(InitializeParams::default())
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(
+            result.capabilities.document_highlight_provider,
+            Some(OneOf::Left(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn document_highlight_returns_only_highlights_in_requested_document() {
+        let server = Server::new();
+        open(&server, "/tmp/lib.zsh", "FOO=1\n");
+        open(&server, "/tmp/main.zsh", "source ./lib.zsh\necho $FOO\n");
+
+        let highlights = server
+            .document_highlight(document_highlight_params("/tmp/main.zsh", 1, 6))
+            .await
+            .expect("request succeeds")
+            .expect("highlights are returned");
+
+        assert_eq!(
+            highlights,
+            [DocumentHighlight {
+                range: Range {
+                    start: Position {
+                        line: 1,
+                        character: 6,
+                    },
+                    end: Position {
+                        line: 1,
+                        character: 9,
+                    },
+                },
+                kind: Some(DocumentHighlightKind::TEXT),
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn document_highlight_off_a_name_returns_none() {
+        let server = Server::new();
+        open(&server, "/tmp/a.zsh", "FOO=bar\necho $FOO\n");
+
+        let response = server
+            .document_highlight(document_highlight_params("/tmp/a.zsh", 1, 1))
+            .await
+            .expect("request succeeds");
+
+        assert!(response.is_none());
     }
 
     #[tokio::test]

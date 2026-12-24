@@ -4,8 +4,8 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use tower_lsp_server::ls_types::{
-    DidChangeTextDocumentParams, DocumentSymbol, FileChangeType, FileEvent, FoldingRange, Location,
-    Position, TextDocumentItem, Uri, WorkspaceEdit,
+    DidChangeTextDocumentParams, DocumentHighlight, DocumentSymbol, FileChangeType, FileEvent,
+    FoldingRange, Location, Position, TextDocumentItem, Uri, WorkspaceEdit,
 };
 
 use crate::analysis::AnalysisStore;
@@ -394,6 +394,15 @@ impl Workspace {
     /// The declaration location for the item at `position` in `uri`.
     pub fn definition(&self, uri: &Uri, position: Position) -> Option<Location> {
         self.analyses.definition_at(uri, position)
+    }
+
+    /// The document highlights for the item at `position` in `uri`.
+    pub fn document_highlights(
+        &self,
+        uri: &Uri,
+        position: Position,
+    ) -> Option<Vec<DocumentHighlight>> {
+        self.analyses.document_highlights(uri, position)
     }
 }
 

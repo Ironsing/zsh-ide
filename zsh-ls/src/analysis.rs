@@ -6,7 +6,8 @@
 use std::collections::HashMap;
 
 use tower_lsp_server::ls_types::{
-    DocumentSymbol, FoldingRange, Location, Position, TextEdit, Uri, WorkspaceEdit,
+    DocumentHighlight, DocumentHighlightKind, DocumentSymbol, FoldingRange, Location, Position,
+    TextEdit, Uri, WorkspaceEdit,
 };
 use tree_sitter::{Node, Tree, TreeCursor};
 
@@ -146,6 +147,24 @@ impl AnalysisStore {
     /// The declaration location for the item at `position` in `uri`.
     pub fn definition_at(&self, uri: &Uri, position: Position) -> Option<Location> {
         self.references_at(uri, position, true)?.into_iter().next()
+    }
+
+    /// The document highlights for the item at `position` in `uri`.
+    pub fn document_highlights(
+        &self,
+        uri: &Uri,
+        position: Position,
+    ) -> Option<Vec<DocumentHighlight>> {
+        let highlights: Vec<DocumentHighlight> = self
+            .references_at(uri, position, true)?
+            .into_iter()
+            .filter(|location| location.uri == *uri)
+            .map(|location| DocumentHighlight {
+                range: location.range,
+                kind: Some(DocumentHighlightKind::TEXT),
+            })
+            .collect();
+        (!highlights.is_empty()).then_some(highlights)
     }
 }
 
@@ -584,6 +603,64 @@ mod tests {
     }
 
     #[test]
+    fn document_highlights_include_only_locations_in_the_requested_document() {
+        let main_uri = uri("/tmp/main.zsh");
+        let lib_uri = uri("/tmp/lib.zsh");
+        let main_text = "source ./lib.zsh\necho $FOO\n";
+        let lib_text = "FOO=1\n";
+        let mut store = AnalysisStore::default();
+        store.analyze(&lib_uri, &parse(lib_text), lib_text);
+        store.analyze(&main_uri, &parse(main_text), main_text);
+
+        let highlights = store
+            .document_highlights(
+                &main_uri,
+                Position {
+                    line: 1,
+                    character: 6,
+                },
+            )
+            .expect("highlights recorded");
+        assert_eq!(
+            highlights,
+            [DocumentHighlight {
+                range: tower_lsp_server::ls_types::Range {
+                    start: Position {
+                        line: 1,
+                        character: 6,
+                    },
+                    end: Position {
+                        line: 1,
+                        character: 9,
+                    },
+                },
+                kind: Some(DocumentHighlightKind::TEXT),
+            }]
+        );
+    }
+
+    #[test]
+    fn document_highlights_include_local_declaration_and_references() {
+        let text = "foo() {\n  local FOO=2\n  echo $FOO\n}\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let highlights = store
+            .document_highlights(
+                &uri,
+                Position {
+                    line: 2,
+                    character: 9,
+                },
+            )
+            .expect("highlights recorded");
+        assert_eq!(highlights.len(), 2);
+        assert_eq!(highlights[0].range.start.line, 1);
+        assert_eq!(highlights[1].range.start.line, 2);
+    }
+
+    #[test]
     fn unanalyzed_document_has_no_results() {
         let store = AnalysisStore::default();
         let uri = uri("/tmp/missing.zsh");
@@ -617,6 +694,17 @@ mod tests {
         assert!(
             store
                 .definition_at(
+                    &uri,
+                    Position {
+                        line: 0,
+                        character: 0,
+                    },
+                )
+                .is_none()
+        );
+        assert!(
+            store
+                .document_highlights(
                     &uri,
                     Position {
                         line: 0,
