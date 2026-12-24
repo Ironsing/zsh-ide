@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use tower_lsp_server::ls_types::{Location, Position, Range, Uri};
 use tree_sitter::Node;
 
-use crate::syntax::{arguments, node_text, operands, position};
+use crate::analysis::syntax::{arguments, node_text, operands, position};
 
 /// The range of a name in a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

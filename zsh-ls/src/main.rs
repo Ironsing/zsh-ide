@@ -4,7 +4,6 @@ mod folding;
 mod references;
 mod server;
 mod symbols;
-mod syntax;
 mod workspace;
 
 use tower_lsp_server::{LspService, Server as LspServer};

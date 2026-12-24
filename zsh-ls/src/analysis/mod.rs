@@ -3,6 +3,8 @@
 //! Every analysis is an [`Analyzer`], which is passed each node of the tree
 //! in document order. One traversal of the parse tree runs every analyzer.
 
+pub(crate) mod syntax;
+
 use std::collections::HashMap;
 
 use tower_lsp_server::ls_types::{

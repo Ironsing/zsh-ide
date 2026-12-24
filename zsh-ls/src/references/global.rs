@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
+use crate::analysis::syntax::{node_text, operands};
 use crate::analysis::{Analyzer, DocumentContext};
-use crate::syntax::{node_text, operands};
 
 use super::common::{
     Declaration, Extent, GlobImport, Import, ItemReferences, Namespace, Reference,

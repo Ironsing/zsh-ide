@@ -12,10 +12,10 @@ use std::collections::HashSet;
 use tower_lsp_server::ls_types::{DocumentSymbol, Range, SymbolKind};
 use tree_sitter::Node;
 
-use crate::analysis::{Analyzer, DocumentContext};
-use crate::syntax::{
+use crate::analysis::syntax::{
     arguments, command_name, node_prefix_range, node_range, node_text, operands, position,
 };
+use crate::analysis::{Analyzer, DocumentContext};
 
 /// Command names that pull another file into the current shell.
 const SOURCE_COMMANDS: &[&str] = &["source", "."];

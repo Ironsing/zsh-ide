@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use tower_lsp_server::ls_types::{Location, Position, Uri};
 use tree_sitter::Node;
 
+use crate::analysis::syntax::node_text;
 use crate::analysis::{Analyzer, DocumentContext};
-use crate::syntax::node_text;
 
 use super::common::{
     Declaration, Extent, ItemReferences, Namespace, Reference, assignment_name,
