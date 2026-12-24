@@ -1,7 +1,6 @@
 - Fix bug: empty assignment selection range is too wide
 - Jump to declaration
 - Highlight occurrences
-- Rename symbol
 - Dramatically improve the textmate grammar
 
 ## Completion
