@@ -43,8 +43,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		return;
 	}
 
-	// vscode-languageclient pipes the server's stderr here, one log entry per
-	// line, so anything zsh-ls writes with eprintln! is readable from the
+	// vscode-languageclient pipes the server's stderr here,
+	// so anything zsh-ls writes with eprintln! is readable from the
 	// Output panel (or via the zsh-ide.showServerOutput command).
 	const outputChannel = vscode.window.createOutputChannel('Zsh IDE', { log: true });
 	context.subscriptions.push(
@@ -59,8 +59,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		transport: TransportKind.stdio,
 	};
 
+	// We don't ship a grammar (or a language id) of our own: VS Code's built-in
+	// `shellscript` language already claims .zsh files, so the client listens
+	// for that language id and narrows it down to the files that are plausibly
+	// zsh. Loose files outside a workspace folder can't be matched by a
+	// pattern, so they don't get the server.
+	const zshPatterns = [
+		'**/*.zsh',
+		'**/*.zsh-theme',
+		'**/.zshrc',
+		'**/.zshenv',
+		'**/.zprofile',
+		'**/.zlogin',
+		'**/.zlogout',
+		'**/zshrc',
+		'**/zshenv',
+		'**/zprofile',
+		'**/zlogin',
+		'**/zlogout',
+	];
+
 	const clientOptions: LanguageClientOptions = {
-		documentSelector: [{ language: 'zsh' }],
+		documentSelector: zshPatterns.map(pattern => ({ language: 'shellscript', pattern })),
 		outputChannel,
 	};
 
