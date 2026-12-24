@@ -452,7 +452,7 @@ mod tests {
         format!("file://{path}").parse().expect("valid uri")
     }
 
-    /// The analyzer after walking and finishing `text` at `path`, parsed on its
+    /// The analyzer after walking `text` at `path`, parsed on its
     /// own.
     fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
@@ -461,11 +461,10 @@ mod tests {
         let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.finish(&uri);
         analyzer
     }
 
-    /// The analyzer after walking and finishing `text`, parsed on its own.
+    /// The analyzer after walking `text`, parsed on its own.
     fn analyzer_of(text: &str) -> GlobalReferenceAnalyzer {
         analyzer_at("/tmp/a.zsh", text)
     }

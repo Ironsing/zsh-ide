@@ -92,7 +92,6 @@ impl AnalysisStore {
             run(tree, &context, &mut analyzers);
         }
 
-        analyses.references.finish(uri);
         self.resolver.update(uri, analyses.references.results())
     }
 

@@ -65,7 +65,7 @@ enum PendingGlobImport {
 }
 
 /// The assignments to one variable in a document, collected for the local
-/// variable table built at [`GlobalReferenceAnalyzer::finish`].
+/// variable table built when the walk ends.
 #[derive(Debug, Default)]
 struct PendingVariableAssignment {
     /// How many times the name is assigned anywhere in the document.
@@ -77,9 +77,8 @@ struct PendingVariableAssignment {
 
 /// Collects the references of one document for the resolver to consume.
 ///
-/// Call [`Self::finish`] with the document's URI after the walk to build
 /// [`Self::references`], [`Self::imports`], [`Self::glob_imports`], and
-/// [`Self::unresolved`].
+/// [`Self::unresolved`] are built when the walk leaves the root node.
 #[derive(Debug, Default)]
 pub struct GlobalReferenceAnalyzer {
     declarations: Vec<PendingDeclaration>,
@@ -98,25 +97,24 @@ pub struct GlobalReferenceAnalyzer {
 
 impl GlobalReferenceAnalyzer {
     /// The references found, one entry per declared item, in declaration
-    /// order. Only valid after [`Self::finish`].
+    /// order.
     pub fn references(&self) -> &[ItemReferences] {
         &self.references
     }
 
-    /// The `source` / `.` commands found, in document order. Only valid after
-    /// [`Self::finish`].
+    /// The `source` / `.` commands found, in document order.
     pub fn imports(&self) -> &[Import] {
         &self.imports
     }
 
     /// The globs sourced through loops or direct `source` / `.` commands, in
-    /// document order. Only valid after [`Self::finish`].
+    /// document order.
     pub fn glob_imports(&self) -> &[GlobImport] {
         &self.glob_imports
     }
 
     /// The references whose names have no declaration in this document, in
-    /// occurrence order. Only valid after [`Self::finish`].
+    /// occurrence order.
     pub fn unresolved(&self) -> &[UnresolvedReference] {
         &self.unresolved
     }
@@ -132,21 +130,16 @@ impl GlobalReferenceAnalyzer {
     }
 
     /// Builds the final document-local results for the document at `uri`.
-    pub fn finish(&mut self, uri: &Uri) {
-        self.references.clear();
-        self.imports.clear();
-        self.glob_imports.clear();
-        self.unresolved.clear();
-
-        self.finish_references(uri);
-        self.finish_unresolved(uri);
+    fn finalize(&mut self, uri: &Uri) {
+        self.build_references(uri);
+        self.build_unresolved(uri);
         let variables = self.local_variable_table(uri);
-        self.finish_imports(uri, &variables);
-        self.finish_glob_imports(uri, &variables);
+        self.build_imports(uri, &variables);
+        self.build_glob_imports(uri, &variables);
     }
 
     /// Builds the declared-item references.
-    fn finish_references(&mut self, uri: &Uri) {
+    fn build_references(&mut self, uri: &Uri) {
         for declaration in &self.declarations {
             let refs = self
                 .occurrences
@@ -174,7 +167,7 @@ impl GlobalReferenceAnalyzer {
     }
 
     /// Collects occurrences that have no declaration in this document.
-    fn finish_unresolved(&mut self, uri: &Uri) {
+    fn build_unresolved(&mut self, uri: &Uri) {
         for occurrence in &self.occurrences {
             if self
                 .declared
@@ -194,7 +187,7 @@ impl GlobalReferenceAnalyzer {
     }
 
     /// Folds known variables into the pending `source` / `.` imports.
-    fn finish_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
+    fn build_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
         for pending in &self.pending_imports {
             let paths = pending
                 .paths
@@ -217,7 +210,7 @@ impl GlobalReferenceAnalyzer {
     }
 
     /// Folds known variables into the pending glob imports.
-    fn finish_glob_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
+    fn build_glob_imports(&mut self, uri: &Uri, variables: &HashMap<String, String>) {
         for pending in &self.pending_glob_imports {
             let glob = match pending {
                 PendingGlobImport::Static(glob) => Some(glob.clone()),
@@ -792,6 +785,10 @@ impl Analyzer for GlobalReferenceAnalyzer {
     }
 
     fn leave(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        if node.parent().is_none() {
+            self.finalize(context.uri());
+            return;
+        }
         let text = context.text();
         match node.kind() {
             "function_definition" => {
@@ -971,7 +968,7 @@ mod tests {
         format!("file://{path}").parse().expect("valid uri")
     }
 
-    /// The analyzer after walking and finishing `text` at `path`, parsed on its
+    /// The analyzer after walking `text` at `path`, parsed on its
     /// own.
     fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
@@ -980,11 +977,10 @@ mod tests {
         let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.finish(&uri);
         analyzer
     }
 
-    /// The analyzer after walking and finishing `text`, parsed on its own.
+    /// The analyzer after walking `text`, parsed on its own.
     fn analyzer_of(text: &str) -> GlobalReferenceAnalyzer {
         analyzer_at("/tmp/a.zsh", text)
     }
