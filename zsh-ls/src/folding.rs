@@ -42,7 +42,7 @@ pub struct FoldingAnalyzer {
 
 impl FoldingAnalyzer {
     /// The foldable regions found, in document order.
-    pub fn ranges(&self) -> &[FoldingRange] {
+    pub fn results(&self) -> &[FoldingRange] {
         &self.ranges
     }
 }
@@ -110,7 +110,7 @@ mod tests {
         let context = DocumentContext::new(&uri, text);
         let mut analyzer = FoldingAnalyzer::default();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.ranges().to_vec()
+        analyzer.results().to_vec()
     }
 
     #[test]

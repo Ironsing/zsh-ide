@@ -42,6 +42,9 @@ impl<'a> DocumentContext<'a> {
 }
 
 /// An analysis that is fed the nodes of one document's tree, in document order.
+///
+/// The convention is to read an analyzer's findings through a single public method
+/// named `results`.
 pub trait Analyzer {
     /// Drops everything learned from the previous tree.
     fn reset(&mut self);
@@ -116,14 +119,14 @@ impl AnalysisStore {
     pub fn folding_ranges(&self, uri: &Uri) -> Option<&[FoldingRange]> {
         self.documents
             .get(uri)
-            .map(|analyses| analyses.folding.ranges())
+            .map(|analyses| analyses.folding.results())
     }
 
     /// The symbols found for `uri`.
     pub fn symbols(&self, uri: &Uri) -> Option<&[DocumentSymbol]> {
         self.documents
             .get(uri)
-            .map(|analyses| analyses.symbols.symbols())
+            .map(|analyses| analyses.symbols.results())
     }
 
     /// The resolved reference locations for the item at `position` in `uri`.

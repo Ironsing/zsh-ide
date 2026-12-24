@@ -698,7 +698,7 @@ mod tests {
 
     /// The references the analyzer finds for `text`, parsed on its own.
     fn references_of(text: &str) -> Vec<ItemReferences> {
-        analyzer_of(text).references().to_vec()
+        analyzer_of(text).results().items.to_vec()
     }
 
     fn extent(start: (u32, u32), end: (u32, u32)) -> Extent {

@@ -25,7 +25,7 @@ pub struct LocalReferenceAnalyzer {
 impl LocalReferenceAnalyzer {
     /// The local-variable references found, one entry per declaration, in
     /// declaration order.
-    pub fn references(&self) -> &[ItemReferences] {
+    pub fn results(&self) -> &[ItemReferences] {
         &self.references
     }
 
@@ -196,7 +196,7 @@ mod tests {
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.references().to_vec()
+        analyzer.results().to_vec()
     }
 
     fn extent(start: (u32, u32), end: (u32, u32)) -> Extent {

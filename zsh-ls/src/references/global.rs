@@ -96,36 +96,16 @@ pub struct GlobalReferenceAnalyzer {
 }
 
 impl GlobalReferenceAnalyzer {
-    /// The references found, one entry per declared item, in declaration
-    /// order.
-    pub fn references(&self) -> &[ItemReferences] {
-        &self.references
-    }
-
-    /// The `source` / `.` commands found, in document order.
-    pub fn imports(&self) -> &[Import] {
-        &self.imports
-    }
-
-    /// The globs sourced through loops or direct `source` / `.` commands, in
-    /// document order.
-    pub fn glob_imports(&self) -> &[GlobImport] {
-        &self.glob_imports
-    }
-
-    /// The references whose names have no declaration in this document, in
-    /// occurrence order.
-    pub fn unresolved(&self) -> &[UnresolvedReference] {
-        &self.unresolved
-    }
-
-    /// A borrowed view of the finished document-local results.
+    /// The document-local reference results: declared items with their
+    /// references in declaration order, `source` / `.` commands in document
+    /// order, sourced globs in document order, and references with no
+    /// declaration in this document in occurrence order.
     pub fn results(&self) -> ReferenceResults<'_> {
         ReferenceResults {
-            items: self.references(),
-            imports: self.imports(),
-            glob_imports: self.glob_imports(),
-            unresolved: self.unresolved(),
+            items: &self.references,
+            imports: &self.imports,
+            glob_imports: &self.glob_imports,
+            unresolved: &self.unresolved,
         }
     }
 
@@ -987,15 +967,15 @@ mod tests {
 
     /// The references the analyzer finds for `text`, parsed on its own.
     fn references_of(text: &str) -> Vec<ItemReferences> {
-        analyzer_of(text).references().to_vec()
+        analyzer_of(text).results().items.to_vec()
     }
 
     fn imports_of(text: &str) -> Vec<Import> {
-        analyzer_of(text).imports().to_vec()
+        analyzer_of(text).results().imports.to_vec()
     }
 
     fn glob_imports_of(text: &str) -> Vec<GlobImport> {
-        analyzer_of(text).glob_imports().to_vec()
+        analyzer_of(text).results().glob_imports.to_vec()
     }
 
     fn extent(start: (u32, u32), end: (u32, u32)) -> Extent {
@@ -1209,7 +1189,7 @@ mod tests {
     fn local_references_are_not_unresolved() {
         let text = "foo() {\n  local FOO=1\n  echo $FOO\n}\n";
         let analyzer = analyzer_of(text);
-        assert!(analyzer.unresolved().iter().all(|reference| {
+        assert!(analyzer.results().unresolved.iter().all(|reference| {
             !(reference.namespace == Namespace::Variable && reference.name == "FOO")
         }));
     }
@@ -1266,7 +1246,7 @@ mod tests {
     fn local_declaration_inside_transparent_block_is_visible_afterwards() {
         let text = "foo() {\n  if true; then\n    local X\n  fi\n  echo $X\n}\n";
         let analyzer = analyzer_of(text);
-        assert!(analyzer.unresolved().iter().all(|reference| {
+        assert!(analyzer.results().unresolved.iter().all(|reference| {
             !(reference.namespace == Namespace::Variable && reference.name == "X")
         }));
     }
@@ -1276,7 +1256,8 @@ mod tests {
         let text = "foo() {\n  local X=1\n  echo $X\n}\nbar() {\n  echo $X\n}\n";
         let analyzer = analyzer_of(text);
         let unresolved: Vec<&UnresolvedReference> = analyzer
-            .unresolved()
+            .results()
+            .unresolved
             .iter()
             .filter(|reference| reference.namespace == Namespace::Variable && reference.name == "X")
             .collect();
@@ -1606,11 +1587,12 @@ mod tests {
         let text = "FOO=1\necho $FOO $BAR\nunknown_cmd\n";
         let analyzer = analyzer_of(text);
 
-        assert_eq!(analyzer.references().len(), 1);
-        assert_eq!(analyzer.references()[0].refs.len(), 1);
+        assert_eq!(analyzer.results().items.len(), 1);
+        assert_eq!(analyzer.results().items[0].refs.len(), 1);
 
         let unresolved: Vec<(Namespace, &str)> = analyzer
-            .unresolved()
+            .results()
+            .unresolved
             .iter()
             .map(|reference| (reference.namespace, reference.name.as_str()))
             .collect();
@@ -1623,7 +1605,7 @@ mod tests {
             ]
         );
 
-        let bar = &analyzer.unresolved()[1];
+        let bar = &analyzer.results().unresolved[1];
         assert_eq!(bar.reference.uri, uri("/tmp/a.zsh"));
         assert_eq!(bar.reference.extent, extent((1, 11), (1, 14)));
     }

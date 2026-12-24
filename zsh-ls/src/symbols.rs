@@ -41,7 +41,7 @@ pub struct SymbolAnalyzer {
 
 impl SymbolAnalyzer {
     /// The symbols found, in document order.
-    pub fn symbols(&self) -> &[DocumentSymbol] {
+    pub fn results(&self) -> &[DocumentSymbol] {
         &self.symbols
     }
 
@@ -293,7 +293,7 @@ mod tests {
         let context = DocumentContext::new(&uri, text);
         let mut analyzer = SymbolAnalyzer::default();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.symbols().to_vec()
+        analyzer.results().to_vec()
     }
 
     /// An LSP range, with every position on `line`.
