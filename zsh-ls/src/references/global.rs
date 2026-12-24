@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
-use crate::analysis::Analyzer;
+use crate::analysis::{Analyzer, DocumentContext};
 use crate::syntax::{node_text, operands};
 
 use super::common::{
@@ -770,7 +770,8 @@ impl Analyzer for GlobalReferenceAnalyzer {
         self.unresolved.clear();
     }
 
-    fn visit(&mut self, node: Node<'_>, text: &str) {
+    fn visit(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         match node.kind() {
             "function_definition" => {
                 self.visit_function(node, text);
@@ -790,7 +791,8 @@ impl Analyzer for GlobalReferenceAnalyzer {
         }
     }
 
-    fn leave(&mut self, node: Node<'_>, text: &str) {
+    fn leave(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         match node.kind() {
             "function_definition" => {
                 self.scopes.pop();
@@ -955,7 +957,7 @@ mod tests {
     use tree_sitter::{Parser, Tree};
 
     use super::*;
-    use crate::analysis::Analyzer;
+    use crate::analysis::{Analyzer, DocumentContext};
 
     fn parse(text: &str) -> Tree {
         let mut parser = Parser::new();
@@ -973,10 +975,12 @@ mod tests {
     /// own.
     fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
+        let uri = uri(path);
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
-        analyzer.finish(&uri(path));
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
+        analyzer.finish(&uri);
         analyzer
     }
 

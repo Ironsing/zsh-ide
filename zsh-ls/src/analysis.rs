@@ -17,16 +17,40 @@ use crate::references::{
 };
 use crate::symbols::SymbolAnalyzer;
 
+/// Facts about the document being analyzed. Passed to analyzers with every
+#[derive(Clone, Copy, Debug)]
+pub struct DocumentContext<'a> {
+    uri: &'a Uri,
+    text: &'a str,
+}
+
+impl<'a> DocumentContext<'a> {
+    /// The context for the document at `uri` with the text `text`.
+    pub fn new(uri: &'a Uri, text: &'a str) -> Self {
+        Self { uri, text }
+    }
+
+    /// The URI of the document being analyzed.
+    pub fn uri(&self) -> &'a Uri {
+        self.uri
+    }
+
+    /// The text of the document being analyzed.
+    pub fn text(&self) -> &'a str {
+        self.text
+    }
+}
+
 /// An analysis that is fed the nodes of one document's tree, in document order.
 pub trait Analyzer {
     /// Drops everything learned from the previous tree.
     fn reset(&mut self);
 
     /// Consumes one node of the document's tree, before its children.
-    fn visit(&mut self, node: Node<'_>, text: &str);
+    fn visit(&mut self, node: Node<'_>, context: &DocumentContext<'_>);
 
     /// Consumes one node of the document's tree, after its children.
-    fn leave(&mut self, node: Node<'_>, text: &str);
+    fn leave(&mut self, node: Node<'_>, context: &DocumentContext<'_>);
 }
 
 /// The analyses kept for a single document.
@@ -52,6 +76,7 @@ impl AnalysisStore {
     /// need to be analyzed.
     pub fn analyze(&mut self, uri: &Uri, tree: &Tree, text: &str) -> Vec<Uri> {
         let analyses = self.documents.entry(uri.clone()).or_default();
+        let context = DocumentContext::new(uri, text);
 
         {
             let mut analyzers: [&mut dyn Analyzer; 4] = [
@@ -64,7 +89,7 @@ impl AnalysisStore {
                 analyzer.reset();
             }
 
-            run(tree, text, &mut analyzers);
+            run(tree, &context, &mut analyzers);
         }
 
         analyses.references.finish(uri);
@@ -169,21 +194,25 @@ impl AnalysisStore {
 }
 
 /// Runs every analyzer over the tree, one node at a time.
-pub fn run(tree: &Tree, text: &str, analyzers: &mut [&mut dyn Analyzer]) {
+pub fn run(tree: &Tree, context: &DocumentContext<'_>, analyzers: &mut [&mut dyn Analyzer]) {
     let mut cursor = tree.walk();
-    visit(&mut cursor, text, analyzers);
+    visit(&mut cursor, context, analyzers);
 }
 
 /// Depth-first walk in document order.
-fn visit(cursor: &mut TreeCursor<'_>, text: &str, analyzers: &mut [&mut dyn Analyzer]) {
+fn visit(
+    cursor: &mut TreeCursor<'_>,
+    context: &DocumentContext<'_>,
+    analyzers: &mut [&mut dyn Analyzer],
+) {
     let node = cursor.node();
     for analyzer in analyzers.iter_mut() {
-        analyzer.visit(node, text);
+        analyzer.visit(node, context);
     }
 
     if cursor.goto_first_child() {
         loop {
-            visit(cursor, text, analyzers);
+            visit(cursor, context, analyzers);
             if !cursor.goto_next_sibling() {
                 break;
             }
@@ -192,7 +221,7 @@ fn visit(cursor: &mut TreeCursor<'_>, text: &str, analyzers: &mut [&mut dyn Anal
     }
 
     for analyzer in analyzers.iter_mut() {
-        analyzer.leave(node, text);
+        analyzer.leave(node, context);
     }
 }
 
@@ -223,11 +252,11 @@ mod tests {
             self.events.clear();
         }
 
-        fn visit(&mut self, node: Node<'_>, _text: &str) {
+        fn visit(&mut self, node: Node<'_>, _context: &DocumentContext<'_>) {
             self.events.push(format!("visit {}", node.kind()));
         }
 
-        fn leave(&mut self, node: Node<'_>, _text: &str) {
+        fn leave(&mut self, node: Node<'_>, _context: &DocumentContext<'_>) {
             self.events.push(format!("leave {}", node.kind()));
         }
     }
@@ -236,8 +265,10 @@ mod tests {
     fn leave_runs_after_children() {
         let text = "foo() {\n  echo hi\n}\n";
         let tree = parse(text);
+        let uri = uri("/tmp/a.zsh");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = RecordingAnalyzer::default();
-        run(&tree, text, &mut [&mut analyzer]);
+        run(&tree, &context, &mut [&mut analyzer]);
 
         let events = &analyzer.events;
         let function_visit = events

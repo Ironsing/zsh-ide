@@ -665,7 +665,7 @@ mod tests {
 
     use super::super::global::GlobalReferenceAnalyzer;
     use super::*;
-    use crate::analysis::Analyzer;
+    use crate::analysis::{Analyzer, DocumentContext};
 
     fn parse(text: &str) -> Tree {
         let mut parser = Parser::new();
@@ -683,10 +683,12 @@ mod tests {
     /// own.
     fn analyzer_at(path: &str, text: &str) -> GlobalReferenceAnalyzer {
         let tree = parse(text);
+        let uri = uri(path);
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = GlobalReferenceAnalyzer::default();
         analyzer.reset();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
-        analyzer.finish(&uri(path));
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
+        analyzer.finish(&uri);
         analyzer
     }
 

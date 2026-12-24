@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use tower_lsp_server::ls_types::{DocumentSymbol, Range, SymbolKind};
 use tree_sitter::Node;
 
-use crate::analysis::Analyzer;
+use crate::analysis::{Analyzer, DocumentContext};
 use crate::syntax::{
     arguments, command_name, node_prefix_range, node_range, node_text, operands, position,
 };
@@ -100,7 +100,8 @@ impl Analyzer for SymbolAnalyzer {
         self.claimed.clear();
     }
 
-    fn visit(&mut self, node: Node<'_>, text: &str) {
+    fn visit(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         match node.kind() {
             "command" => self.visit_command(node, text),
             "function_definition" => {
@@ -114,7 +115,7 @@ impl Analyzer for SymbolAnalyzer {
         }
     }
 
-    fn leave(&mut self, _node: Node<'_>, _text: &str) {}
+    fn leave(&mut self, _node: Node<'_>, _context: &DocumentContext<'_>) {}
 }
 
 /// Whether a `declaration_command` carries the `-A` flag, which declares the
@@ -288,8 +289,10 @@ mod tests {
     /// The symbols the analyzer finds for `text`, parsed on its own.
     fn symbols_of(text: &str) -> Vec<DocumentSymbol> {
         let tree = parse(text);
+        let uri = "file:///tmp/a.zsh".parse().expect("valid uri");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = SymbolAnalyzer::default();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
         analyzer.symbols().to_vec()
     }
 

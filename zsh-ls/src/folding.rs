@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use tower_lsp_server::ls_types::FoldingRange;
 use tree_sitter::Node;
 
-use crate::analysis::Analyzer;
+use crate::analysis::{Analyzer, DocumentContext};
 
 /// tree-sitter-zsh node kinds that should produce a folding range.
 /// Every entry maps directly onto a construct in the grammar.
@@ -53,9 +53,9 @@ impl Analyzer for FoldingAnalyzer {
         self.seen.clear();
     }
 
-    fn leave(&mut self, _node: Node<'_>, _text: &str) {}
+    fn leave(&mut self, _node: Node<'_>, _context: &DocumentContext<'_>) {}
 
-    fn visit(&mut self, node: Node<'_>, _text: &str) {
+    fn visit(&mut self, node: Node<'_>, _context: &DocumentContext<'_>) {
         if !FOLDABLE_NODE_KINDS.contains(&node.kind()) {
             return;
         }
@@ -106,8 +106,10 @@ mod tests {
     /// The ranges the analyzer finds for `text`, parsed on its own.
     fn folding_ranges(text: &str) -> Vec<FoldingRange> {
         let tree = parse(text);
+        let uri = "file:///tmp/a.zsh".parse().expect("valid uri");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = FoldingAnalyzer::default();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
         analyzer.ranges().to_vec()
     }
 

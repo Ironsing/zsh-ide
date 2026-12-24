@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use tower_lsp_server::ls_types::{Location, Position, Uri};
 use tree_sitter::Node;
 
-use crate::analysis::Analyzer;
+use crate::analysis::{Analyzer, DocumentContext};
 use crate::syntax::node_text;
 
 use super::common::{
@@ -167,7 +167,8 @@ impl Analyzer for LocalReferenceAnalyzer {
         self.references.clear();
     }
 
-    fn visit(&mut self, node: Node<'_>, text: &str) {
+    fn visit(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         match node.kind() {
             "function_definition" => self.scopes.push(HashMap::new()),
             "variable_assignment" => self.visit_assignment(node, text),
@@ -182,7 +183,8 @@ impl Analyzer for LocalReferenceAnalyzer {
         }
     }
 
-    fn leave(&mut self, node: Node<'_>, text: &str) {
+    fn leave(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         match node.kind() {
             "function_definition" => {
                 self.scopes.pop();
@@ -214,10 +216,12 @@ mod tests {
 
     fn references_of(text: &str) -> Vec<ItemReferences> {
         let tree = parse(text);
+        let uri = uri("/tmp/a.zsh");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
-        analyzer.finish(&uri("/tmp/a.zsh"));
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
+        analyzer.finish(&uri);
         analyzer.references().to_vec()
     }
 
@@ -257,10 +261,11 @@ mod tests {
     fn references_at_finds_declaration_and_references() {
         let text = "foo() {\n  local X=1\n  echo $X\n}\n";
         let tree = parse(text);
+        let uri = uri("/tmp/a.zsh");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
-        let uri = uri("/tmp/a.zsh");
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
         analyzer.finish(&uri);
 
         let location = |start: (u32, u32), end: (u32, u32)| Location {
@@ -446,10 +451,11 @@ mod tests {
             "}\n",
         );
         let tree = parse(text);
+        let uri = uri("/tmp/a.zsh");
+        let context = DocumentContext::new(&uri, text);
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
-        crate::analysis::run(&tree, text, &mut [&mut analyzer]);
-        let uri = uri("/tmp/a.zsh");
+        crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
         analyzer.finish(&uri);
 
         let location = |start: (u32, u32), end: (u32, u32)| Location {
