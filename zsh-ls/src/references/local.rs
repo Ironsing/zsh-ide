@@ -13,31 +13,18 @@ use super::common::{
     declaration_is_global, declared_locals, is_arithmetic_identifier,
 };
 
-/// A local variable item collected during traversal, before its URI is known.
-#[derive(Debug)]
-struct PendingLocalItem {
-    name: String,
-    name_extent: Extent,
-    body: Extent,
-    refs: Vec<Extent>,
-}
-
 /// Collects references to function-local variables.
-///
-/// Call [`Self::finish`] with the document's URI after the walk to build
-/// [`Self::references`].
 #[derive(Debug, Default)]
 pub struct LocalReferenceAnalyzer {
     /// Active function scopes, outwards-in. Each frame maps a local name to the
-    /// index of its item in `pending`.
+    /// index of its item in `references`.
     scopes: Vec<HashMap<String, usize>>,
-    pending: Vec<PendingLocalItem>,
     references: Vec<ItemReferences>,
 }
 
 impl LocalReferenceAnalyzer {
     /// The local-variable references found, one entry per declaration, in
-    /// declaration order. Only valid after [`Self::finish`].
+    /// declaration order.
     pub fn references(&self) -> &[ItemReferences] {
         &self.references
     }
@@ -56,30 +43,6 @@ impl LocalReferenceAnalyzer {
         Some(item.locations(include_declaration))
     }
 
-    /// Builds the final document-local results for the document at `uri`.
-    pub fn finish(&mut self, uri: &Uri) {
-        self.references.clear();
-        for item in &self.pending {
-            self.references.push(ItemReferences {
-                namespace: Namespace::Variable,
-                name: item.name.clone(),
-                declaration: Declaration {
-                    uri: uri.clone(),
-                    name: item.name_extent,
-                    body: item.body,
-                },
-                refs: item
-                    .refs
-                    .iter()
-                    .map(|extent| Reference {
-                        uri: uri.clone(),
-                        extent: *extent,
-                    })
-                    .collect(),
-            });
-        }
-    }
-
     /// Finds the innermost visible binding for `name`, following zsh's dynamic
     /// scoping through enclosing function definitions.
     fn lookup(&self, name: &str) -> Option<usize> {
@@ -91,18 +54,23 @@ impl LocalReferenceAnalyzer {
 
     /// Records a reference to the innermost visible binding for `name`, if one
     /// exists.
-    fn record_reference(&mut self, name: &str, extent: Extent) {
+    fn record_reference(&mut self, name: &str, extent: Extent, context: &DocumentContext<'_>) {
         let Some(index) = self.lookup(name) else {
             return;
         };
-        self.pending[index].refs.push(extent);
+        self.references[index].refs.push(Reference {
+            uri: context.uri().clone(),
+            extent,
+        });
     }
+
     /// Starts a new item for each declaration in the command and binds the
     /// name to it in the innermost function frame, shadowing any earlier
     /// declaration of the same name there. The names become visible only after
     /// the command's children have been visited, so a right-hand side resolves
     /// before the new locals.
-    fn leave_declaration(&mut self, command: Node<'_>, text: &str) {
+    fn leave_declaration(&mut self, command: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         if self.scopes.is_empty() || declaration_is_global(command, text) {
             return;
         }
@@ -114,13 +82,20 @@ impl LocalReferenceAnalyzer {
                 .and_then(|scope| scope.get(&declaration.name).copied())
                 .filter(|index| created.contains(index));
             match existing {
-                Some(index) => self.pending[index].refs.push(declaration.name_extent),
+                Some(index) => self.references[index].refs.push(Reference {
+                    uri: context.uri().clone(),
+                    extent: declaration.name_extent,
+                }),
                 None => {
-                    let index = self.pending.len();
-                    self.pending.push(PendingLocalItem {
+                    let index = self.references.len();
+                    self.references.push(ItemReferences {
+                        namespace: Namespace::Variable,
                         name: declaration.name.clone(),
-                        name_extent: declaration.name_extent,
-                        body: declaration.body,
+                        declaration: Declaration {
+                            uri: context.uri().clone(),
+                            name: declaration.name_extent,
+                            body: declaration.body,
+                        },
                         refs: Vec::new(),
                     });
                     created.insert(index);
@@ -133,7 +108,8 @@ impl LocalReferenceAnalyzer {
     }
 
     /// An assignment to an already-visible local is a reference to it.
-    fn visit_assignment(&mut self, assignment: Node<'_>, text: &str) {
+    fn visit_assignment(&mut self, assignment: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         if assignment
             .parent()
             .is_some_and(|parent| parent.kind() == "declaration_command")
@@ -147,23 +123,23 @@ impl LocalReferenceAnalyzer {
         if name.is_empty() {
             return;
         }
-        self.record_reference(name, Extent::from_node(name_node, text));
+        self.record_reference(name, Extent::from_node(name_node, text), context);
     }
 
     /// Records a variable name occurrence if it resolves to a local.
-    fn visit_variable_name(&mut self, node: Node<'_>, text: &str) {
+    fn visit_variable_name(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
+        let text = context.text();
         let name = node_text(node, text);
         if name.is_empty() {
             return;
         }
-        self.record_reference(name, Extent::from_node(node, text));
+        self.record_reference(name, Extent::from_node(node, text), context);
     }
 }
 
 impl Analyzer for LocalReferenceAnalyzer {
     fn reset(&mut self) {
         self.scopes.clear();
-        self.pending.clear();
         self.references.clear();
     }
 
@@ -171,12 +147,12 @@ impl Analyzer for LocalReferenceAnalyzer {
         let text = context.text();
         match node.kind() {
             "function_definition" => self.scopes.push(HashMap::new()),
-            "variable_assignment" => self.visit_assignment(node, text),
-            "simple_variable_name" => self.visit_variable_name(node, text),
+            "variable_assignment" => self.visit_assignment(node, context),
+            "simple_variable_name" => self.visit_variable_name(node, context),
             "word" if is_arithmetic_identifier(node) => {
                 let name = node_text(node, text);
                 if !name.is_empty() {
-                    self.record_reference(name, Extent::from_node(node, text));
+                    self.record_reference(name, Extent::from_node(node, text), context);
                 }
             }
             _ => {}
@@ -184,12 +160,11 @@ impl Analyzer for LocalReferenceAnalyzer {
     }
 
     fn leave(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
-        let text = context.text();
         match node.kind() {
             "function_definition" => {
                 self.scopes.pop();
             }
-            "declaration_command" => self.leave_declaration(node, text),
+            "declaration_command" => self.leave_declaration(node, context),
             _ => {}
         }
     }
@@ -221,7 +196,6 @@ mod tests {
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.finish(&uri);
         analyzer.references().to_vec()
     }
 
@@ -266,7 +240,6 @@ mod tests {
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.finish(&uri);
 
         let location = |start: (u32, u32), end: (u32, u32)| Location {
             uri: uri.clone(),
@@ -456,7 +429,6 @@ mod tests {
         let mut analyzer = LocalReferenceAnalyzer::default();
         analyzer.reset();
         crate::analysis::run(&tree, &context, &mut [&mut analyzer]);
-        analyzer.finish(&uri);
 
         let location = |start: (u32, u32), end: (u32, u32)| Location {
             uri: uri.clone(),

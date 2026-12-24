@@ -17,7 +17,7 @@ use crate::references::{
 };
 use crate::symbols::SymbolAnalyzer;
 
-/// Facts about the document being analyzed. Passed to analyzers with every
+/// Facts about the document being analyzed. Passed to analyzers with every node.
 #[derive(Clone, Copy, Debug)]
 pub struct DocumentContext<'a> {
     uri: &'a Uri,
@@ -93,7 +93,6 @@ impl AnalysisStore {
         }
 
         analyses.references.finish(uri);
-        analyses.local_references.finish(uri);
         self.resolver.update(uri, analyses.references.results())
     }
 
