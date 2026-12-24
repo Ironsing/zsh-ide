@@ -1,5 +1,4 @@
 - Fix bug: empty assignment selection range is too wide
-- Highlight occurrences
 - Dramatically improve the textmate grammar
 
 ## Completion
