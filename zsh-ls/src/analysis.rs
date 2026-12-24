@@ -5,7 +5,9 @@
 
 use std::collections::HashMap;
 
-use tower_lsp_server::ls_types::{DocumentSymbol, FoldingRange, Location, Position, Uri};
+use tower_lsp_server::ls_types::{
+    DocumentSymbol, FoldingRange, Location, Position, TextEdit, Uri, WorkspaceEdit,
+};
 use tree_sitter::{Node, Tree, TreeCursor};
 
 use crate::folding::FoldingAnalyzer;
@@ -118,6 +120,27 @@ impl AnalysisStore {
         }
         self.resolver
             .references_at(uri, position, include_declaration)
+    }
+
+    /// A workspace edit renaming the item at `position` in `uri` to `new_name`.
+    pub fn rename_at(
+        &self,
+        uri: &Uri,
+        position: Position,
+        new_name: &str,
+    ) -> Option<WorkspaceEdit> {
+        let locations = self.references_at(uri, position, true)?;
+        let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::new();
+        for location in locations {
+            changes.entry(location.uri).or_default().push(TextEdit {
+                range: location.range,
+                new_text: new_name.to_string(),
+            });
+        }
+        Some(WorkspaceEdit {
+            changes: Some(changes),
+            ..Default::default()
+        })
     }
 }
 
@@ -372,6 +395,119 @@ mod tests {
     }
 
     #[test]
+    fn rename_at_edits_local_declaration_and_references() {
+        let text = "foo() {\n  local FOO=2\n  echo $FOO\n}\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let edit = store
+            .rename_at(
+                &uri,
+                Position {
+                    line: 2,
+                    character: 9,
+                },
+                "BAR",
+            )
+            .expect("rename edit recorded");
+        let changes = edit.changes.expect("workspace changes recorded");
+        assert_eq!(
+            changes.get(&uri).map(Vec::as_slice),
+            Some(
+                &[
+                    TextEdit {
+                        range: tower_lsp_server::ls_types::Range {
+                            start: Position {
+                                line: 1,
+                                character: 8,
+                            },
+                            end: Position {
+                                line: 1,
+                                character: 11,
+                            },
+                        },
+                        new_text: "BAR".to_string(),
+                    },
+                    TextEdit {
+                        range: tower_lsp_server::ls_types::Range {
+                            start: Position {
+                                line: 2,
+                                character: 8,
+                            },
+                            end: Position {
+                                line: 2,
+                                character: 11,
+                            },
+                        },
+                        new_text: "BAR".to_string(),
+                    }
+                ][..]
+            )
+        );
+    }
+
+    #[test]
+    fn rename_at_edits_cross_file_declaration_and_references() {
+        let main_uri = uri("/tmp/main.zsh");
+        let lib_uri = uri("/tmp/lib.zsh");
+        let main_text = "source ./lib.zsh\necho $FOO\n";
+        let lib_text = "FOO=1\n";
+        let mut store = AnalysisStore::default();
+        store.analyze(&lib_uri, &parse(lib_text), lib_text);
+        store.analyze(&main_uri, &parse(main_text), main_text);
+
+        let edit = store
+            .rename_at(
+                &main_uri,
+                Position {
+                    line: 1,
+                    character: 6,
+                },
+                "BAR",
+            )
+            .expect("rename edit recorded");
+        let changes = edit.changes.expect("workspace changes recorded");
+        assert_eq!(changes.len(), 2);
+        assert_eq!(
+            changes.get(&lib_uri).map(Vec::as_slice),
+            Some(
+                &[TextEdit {
+                    range: tower_lsp_server::ls_types::Range {
+                        start: Position {
+                            line: 0,
+                            character: 0,
+                        },
+                        end: Position {
+                            line: 0,
+                            character: 3,
+                        },
+                    },
+                    new_text: "BAR".to_string(),
+                }][..]
+            )
+        );
+        assert_eq!(
+            changes.get(&main_uri).map(Vec::as_slice),
+            Some(
+                &[TextEdit {
+                    range: tower_lsp_server::ls_types::Range {
+                        start: Position {
+                            line: 1,
+                            character: 6,
+                        },
+                        end: Position {
+                            line: 1,
+                            character: 9,
+                        },
+                    },
+                    new_text: "BAR".to_string(),
+                }][..]
+            )
+        );
+    }
+
+    #[test]
     fn unanalyzed_document_has_no_results() {
         let store = AnalysisStore::default();
         let uri = uri("/tmp/missing.zsh");
@@ -387,6 +523,18 @@ mod tests {
                         character: 0,
                     },
                     false,
+                )
+                .is_none()
+        );
+        assert!(
+            store
+                .rename_at(
+                    &uri,
+                    Position {
+                        line: 0,
+                        character: 0,
+                    },
+                    "BAR",
                 )
                 .is_none()
         );

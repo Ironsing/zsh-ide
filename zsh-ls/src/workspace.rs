@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use tower_lsp_server::ls_types::{
     DidChangeTextDocumentParams, DocumentSymbol, FileChangeType, FileEvent, FoldingRange, Location,
-    Position, TextDocumentItem, Uri,
+    Position, TextDocumentItem, Uri, WorkspaceEdit,
 };
 
 use crate::analysis::AnalysisStore;
@@ -384,6 +384,11 @@ impl Workspace {
     ) -> Option<Vec<Location>> {
         self.analyses
             .references_at(uri, position, include_declaration)
+    }
+
+    /// A workspace edit renaming the item at `position` in `uri` to `new_name`.
+    pub fn rename(&self, uri: &Uri, position: Position, new_name: &str) -> Option<WorkspaceEdit> {
+        self.analyses.rename_at(uri, position, new_name)
     }
 }
 

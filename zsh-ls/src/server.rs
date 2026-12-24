@@ -11,8 +11,8 @@ use tower_lsp_server::ls_types::{
     DocumentSymbolResponse, FileSystemWatcher, FoldingRange, FoldingRangeParams,
     FoldingRangeProviderCapability, GlobPattern, InitializeParams, InitializeResult,
     InitializedParams, Location, OneOf, ReferenceParams, Registration, RelativePattern,
-    ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
-    Unregistration, Uri, WatchKind, WorkspaceFoldersServerCapabilities,
+    RenameParams, ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind,
+    Unregistration, Uri, WatchKind, WorkspaceEdit, WorkspaceFoldersServerCapabilities,
     WorkspaceServerCapabilities,
 };
 use tower_lsp_server::{Client, LanguageServer};
@@ -193,6 +193,16 @@ impl LanguageServer for Server {
         Ok(symbols.map(DocumentSymbolResponse::Nested))
     }
 
+    async fn rename(&self, params: RenameParams) -> Result<Option<WorkspaceEdit>> {
+        let position = params.text_document_position.position;
+        let workspace = self.workspace.read().expect("workspace lock poisoned");
+        Ok(workspace.rename(
+            &params.text_document_position.text_document.uri,
+            position,
+            &params.new_name,
+        ))
+    }
+
     async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
         let position = params.text_document_position.position;
         let workspace = self.workspace.read().expect("workspace lock poisoned");
@@ -230,6 +240,7 @@ fn server_capabilities() -> ServerCapabilities {
         text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
         folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
         document_symbol_provider: Some(OneOf::Left(true)),
+        rename_provider: Some(OneOf::Left(true)),
         references_provider: Some(OneOf::Left(true)),
         workspace: Some(WorkspaceServerCapabilities {
             workspace_folders: Some(WorkspaceFoldersServerCapabilities {
@@ -304,8 +315,8 @@ mod tests {
     use super::*;
     use tower_lsp_server::ls_types::{
         FileChangeType, FileEvent, PartialResultParams, Position, Range, ReferenceContext,
-        SymbolKind, TextDocumentIdentifier, TextDocumentItem, TextDocumentPositionParams, Uri,
-        WorkDoneProgressParams, WorkspaceFolder, WorkspaceFoldersChangeEvent,
+        SymbolKind, TextDocumentIdentifier, TextDocumentItem, TextDocumentPositionParams, TextEdit,
+        Uri, WorkDoneProgressParams, WorkspaceFolder, WorkspaceFoldersChangeEvent,
     };
 
     fn uri(path: &str) -> Uri {
@@ -325,6 +336,17 @@ mod tests {
             text_document: TextDocumentIdentifier { uri: uri(path) },
             work_done_progress_params: WorkDoneProgressParams::default(),
             partial_result_params: PartialResultParams::default(),
+        }
+    }
+
+    fn rename_params(path: &str, line: u32, character: u32, new_name: &str) -> RenameParams {
+        RenameParams {
+            text_document_position: TextDocumentPositionParams {
+                text_document: TextDocumentIdentifier { uri: uri(path) },
+                position: Position { line, character },
+            },
+            new_name: new_name.to_string(),
+            work_done_progress_params: WorkDoneProgressParams::default(),
         }
     }
 
@@ -401,6 +423,64 @@ mod tests {
             .expect("request succeeds");
 
         assert!(response.is_none());
+    }
+
+    #[tokio::test]
+    async fn initialize_advertises_rename() {
+        let result = Server::new()
+            .initialize(InitializeParams::default())
+            .await
+            .expect("initialize succeeds");
+
+        assert_eq!(result.capabilities.rename_provider, Some(OneOf::Left(true)));
+    }
+
+    #[tokio::test]
+    async fn rename_returns_workspace_edit_across_files() {
+        let server = Server::new();
+        open(&server, "/tmp/lib.zsh", "FOO=1\n");
+        open(&server, "/tmp/main.zsh", "source ./lib.zsh\necho $FOO\n");
+
+        let edit = server
+            .rename(rename_params("/tmp/main.zsh", 1, 6, "BAR"))
+            .await
+            .expect("request succeeds")
+            .expect("rename edit returned");
+        let changes = edit.changes.expect("workspace changes returned");
+
+        assert_eq!(changes.len(), 2);
+        assert_eq!(
+            changes.get(&uri("/tmp/lib.zsh")).expect("lib edits"),
+            &[TextEdit {
+                range: Range {
+                    start: Position {
+                        line: 0,
+                        character: 0,
+                    },
+                    end: Position {
+                        line: 0,
+                        character: 3,
+                    },
+                },
+                new_text: "BAR".to_string(),
+            }]
+        );
+        assert_eq!(
+            changes.get(&uri("/tmp/main.zsh")).expect("main edits"),
+            &[TextEdit {
+                range: Range {
+                    start: Position {
+                        line: 1,
+                        character: 6,
+                    },
+                    end: Position {
+                        line: 1,
+                        character: 9,
+                    },
+                },
+                new_text: "BAR".to_string(),
+            }]
+        );
     }
 
     #[tokio::test]
