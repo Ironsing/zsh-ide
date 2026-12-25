@@ -13,7 +13,6 @@
 
 ## Diagnostics
 
-- Parse/syntax errors
 - Unknown option name in `setopt` / `unsetopt` / `set -o` / `$options[...]`
 - Sourced file does not exist
 - Unused local variable

@@ -4,8 +4,8 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use tower_lsp_server::ls_types::{
-    DidChangeTextDocumentParams, DocumentHighlight, DocumentSymbol, FileChangeType, FileEvent,
-    FoldingRange, Location, Position, TextDocumentItem, Uri, WorkspaceEdit,
+    Diagnostic, DidChangeTextDocumentParams, DocumentHighlight, DocumentSymbol, FileChangeType,
+    FileEvent, FoldingRange, Location, Position, TextDocumentItem, Uri, WorkspaceEdit,
 };
 
 use crate::analysis::AnalysisStore;
@@ -375,6 +375,13 @@ impl Workspace {
         self.analyses.symbols(uri).map(|symbols| symbols.to_vec())
     }
 
+    /// The diagnostics found for `uri`.
+    pub fn diagnostics(&self, uri: &Uri) -> Option<Vec<Diagnostic>> {
+        self.analyses
+            .diagnostics(uri)
+            .map(|diagnostics| diagnostics.to_vec())
+    }
+
     /// The reference locations for the item at `position` in `uri`.
     pub fn references(
         &self,
@@ -485,6 +492,32 @@ mod tests {
             .symbols(&uri("/tmp/a.zsh"))
             .expect("symbols exist");
         assert_eq!(symbols[0].name, "SECOND");
+    }
+
+    #[test]
+    fn open_records_diagnostics() {
+        let mut workspace = Workspace::default();
+        workspace.open(open_item("/tmp/a.zsh", "echo )\n"));
+
+        let diagnostics = workspace
+            .diagnostics(&uri("/tmp/a.zsh"))
+            .expect("diagnostics recorded");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].message, "unexpected `)`");
+    }
+
+    #[test]
+    fn change_refreshes_diagnostics() {
+        let mut workspace = Workspace::default();
+        workspace.open(open_item("/tmp/a.zsh", "echo )\n"));
+        workspace
+            .change(change_params("/tmp/a.zsh", 2, "echo hi\n"))
+            .expect("change applies");
+
+        let diagnostics = workspace
+            .diagnostics(&uri("/tmp/a.zsh"))
+            .expect("diagnostics recorded");
+        assert!(diagnostics.is_empty());
     }
 
     #[test]

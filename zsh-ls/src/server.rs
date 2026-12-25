@@ -6,7 +6,7 @@ use std::sync::{RwLock, RwLockWriteGuard};
 use tower_lsp_server::jsonrpc::Result;
 use tower_lsp_server::ls_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp_server::ls_types::{
-    DeclarationCapability, DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
+    DeclarationCapability, Diagnostic, DidChangeTextDocumentParams, DidChangeWatchedFilesParams,
     DidChangeWatchedFilesRegistrationOptions, DidChangeWorkspaceFoldersParams,
     DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentHighlight,
     DocumentHighlightParams, DocumentSymbolParams, DocumentSymbolResponse, FileSystemWatcher,
@@ -60,6 +60,14 @@ impl Server {
     /// holding the write lock.
     fn workspace(&self) -> RwLockWriteGuard<'_, Workspace> {
         self.workspace.write().expect("workspace lock poisoned")
+    }
+
+    /// Publishes `diagnostics` for `uri`, if a client is connected.
+    async fn publish_diagnostics(&self, uri: Uri, diagnostics: Vec<Diagnostic>) {
+        let Some(client) = &self.client else {
+            return;
+        };
+        client.publish_diagnostics(uri, diagnostics, None).await;
     }
 
     /// Registers watched-file notifications for `roots`, optionally replacing
@@ -163,7 +171,14 @@ impl LanguageServer for Server {
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
-        self.workspace().open(params.text_document);
+        let item = params.text_document;
+        let uri = item.uri.clone();
+        let diagnostics = {
+            let mut workspace = self.workspace();
+            workspace.open(item);
+            workspace.diagnostics(&uri).unwrap_or_default()
+        };
+        self.publish_diagnostics(uri, diagnostics).await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
@@ -171,13 +186,22 @@ impl LanguageServer for Server {
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
-        if let Err(err) = self.workspace().change(params) {
-            eprintln!("zsh-lsp: ignoring textDocument/didChange: {err}");
-        }
+        let uri = params.text_document.uri.clone();
+        let diagnostics = {
+            let mut workspace = self.workspace();
+            if let Err(err) = workspace.change(params) {
+                eprintln!("zsh-lsp: ignoring textDocument/didChange: {err}");
+                return;
+            }
+            workspace.diagnostics(&uri).unwrap_or_default()
+        };
+        self.publish_diagnostics(uri, diagnostics).await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        self.workspace().close(&params.text_document.uri);
+        let uri = params.text_document.uri;
+        self.workspace().close(&uri);
+        self.publish_diagnostics(uri, Vec::new()).await;
     }
 
     async fn folding_range(&self, params: FoldingRangeParams) -> Result<Option<Vec<FoldingRange>>> {

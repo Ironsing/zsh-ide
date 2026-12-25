@@ -1,4 +1,5 @@
 mod analysis;
+mod diagnostics;
 mod documents;
 mod folding;
 mod references;

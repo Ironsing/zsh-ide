@@ -8,11 +8,12 @@ pub(crate) mod helpers;
 use std::collections::HashMap;
 
 use tower_lsp_server::ls_types::{
-    DocumentHighlight, DocumentHighlightKind, DocumentSymbol, FoldingRange, Location, Position,
-    TextEdit, Uri, WorkspaceEdit,
+    Diagnostic, DocumentHighlight, DocumentHighlightKind, DocumentSymbol, FoldingRange, Location,
+    Position, TextEdit, Uri, WorkspaceEdit,
 };
 use tree_sitter::{Node, Tree, TreeCursor};
 
+use crate::diagnostics::SyntaxDiagnosticsAnalyzer;
 use crate::folding::FoldingAnalyzer;
 use crate::references::{
     GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, LocalReferenceAnalyzer,
@@ -65,6 +66,7 @@ struct DocumentAnalyses {
     symbols: SymbolAnalyzer,
     references: GlobalReferenceAnalyzer,
     local_references: LocalReferenceAnalyzer,
+    syntax_diagnostics: SyntaxDiagnosticsAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
@@ -84,11 +86,12 @@ impl AnalysisStore {
         let context = DocumentContext::new(uri, text);
 
         {
-            let mut analyzers: [&mut dyn Analyzer; 4] = [
+            let mut analyzers: [&mut dyn Analyzer; 5] = [
                 &mut analyses.folding,
                 &mut analyses.symbols,
                 &mut analyses.references,
                 &mut analyses.local_references,
+                &mut analyses.syntax_diagnostics,
             ];
             for analyzer in analyzers.iter_mut() {
                 analyzer.reset();
@@ -129,6 +132,13 @@ impl AnalysisStore {
         self.documents
             .get(uri)
             .map(|analyses| analyses.symbols.results())
+    }
+
+    /// The diagnostics found for `uri`.
+    pub fn diagnostics(&self, uri: &Uri) -> Option<&[Diagnostic]> {
+        self.documents
+            .get(uri)
+            .map(|analyses| analyses.syntax_diagnostics.results())
     }
 
     /// The resolved reference locations for the item at `position` in `uri`.
@@ -318,6 +328,17 @@ mod tests {
             )
         );
         assert_eq!(symbol_names(&store, "/tmp/a.zsh"), ["foo"]);
+    }
+
+    #[test]
+    fn analyze_records_diagnostics() {
+        let text = "echo hi\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
+        assert!(diagnostics.is_empty());
     }
 
     #[test]
@@ -701,6 +722,7 @@ mod tests {
 
         assert!(store.symbols(&uri).is_none());
         assert!(store.folding_ranges(&uri).is_none());
+        assert!(store.diagnostics(&uri).is_none());
         assert!(
             store
                 .references_at(
