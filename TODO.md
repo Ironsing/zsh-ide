@@ -13,7 +13,6 @@
 
 ## Diagnostics
 
-- Unknown option name in `setopt` / `unsetopt` / `set -o` / `$options[...]`
 - Sourced file does not exist
 - Unused local variable
 - Unknown option flag to a zsh builtin

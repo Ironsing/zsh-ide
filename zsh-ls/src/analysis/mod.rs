@@ -13,7 +13,7 @@ use tower_lsp_server::ls_types::{
 };
 use tree_sitter::{Node, Tree, TreeCursor};
 
-use crate::diagnostics::SyntaxDiagnosticsAnalyzer;
+use crate::diagnostics::{OptionDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer};
 use crate::folding::FoldingAnalyzer;
 use crate::references::{
     GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, LocalReferenceAnalyzer,
@@ -67,6 +67,7 @@ struct DocumentAnalyses {
     references: GlobalReferenceAnalyzer,
     local_references: LocalReferenceAnalyzer,
     syntax_diagnostics: SyntaxDiagnosticsAnalyzer,
+    option_diagnostics: OptionDiagnosticsAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
@@ -86,12 +87,13 @@ impl AnalysisStore {
         let context = DocumentContext::new(uri, text);
 
         {
-            let mut analyzers: [&mut dyn Analyzer; 5] = [
+            let mut analyzers: [&mut dyn Analyzer; 6] = [
                 &mut analyses.folding,
                 &mut analyses.symbols,
                 &mut analyses.references,
                 &mut analyses.local_references,
                 &mut analyses.syntax_diagnostics,
+                &mut analyses.option_diagnostics,
             ];
             for analyzer in analyzers.iter_mut() {
                 analyzer.reset();
@@ -135,10 +137,12 @@ impl AnalysisStore {
     }
 
     /// The diagnostics found for `uri`.
-    pub fn diagnostics(&self, uri: &Uri) -> Option<&[Diagnostic]> {
-        self.documents
-            .get(uri)
-            .map(|analyses| analyses.syntax_diagnostics.results())
+    pub fn diagnostics(&self, uri: &Uri) -> Option<Vec<Diagnostic>> {
+        self.documents.get(uri).map(|analyses| {
+            let mut diagnostics = analyses.syntax_diagnostics.results().to_vec();
+            diagnostics.extend_from_slice(analyses.option_diagnostics.results());
+            diagnostics
+        })
     }
 
     /// The resolved reference locations for the item at `position` in `uri`.
@@ -336,6 +340,33 @@ mod tests {
         let mut store = AnalysisStore::default();
         let uri = uri("/tmp/a.zsh");
         store.analyze(&uri, &parse(text), text);
+
+        let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn analyze_concatenates_syntax_and_option_diagnostics() {
+        let text = "setopt bogus\necho )\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
+        let messages: Vec<&str> = diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect();
+        assert_eq!(messages, ["unexpected `)`", "unknown option `bogus`"]);
+    }
+
+    #[test]
+    fn analyze_clears_stale_option_diagnostics() {
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+
+        store.analyze(&uri, &parse("setopt bogus\n"), "setopt bogus\n");
+        store.analyze(&uri, &parse("setopt aliases\n"), "setopt aliases\n");
 
         let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
         assert!(diagnostics.is_empty());

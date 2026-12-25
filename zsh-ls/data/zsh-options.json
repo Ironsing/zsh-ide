@@ -1,0 +1,3781 @@
+{
+  "source": {
+    "project": "zsh",
+    "version": "5.9.3",
+    "tag": "zsh-5.9.3",
+    "path": "Src/options.c",
+    "url": "https://github.com/zsh-users/zsh/blob/zsh-5.9.3/Src/options.c",
+    "license": "Zsh license (MIT-like)"
+  },
+  "flag_definitions": {
+    "OPT_CSH": [
+      "csh"
+    ],
+    "OPT_KSH": [
+      "ksh"
+    ],
+    "OPT_SH": [
+      "sh"
+    ],
+    "OPT_ZSH": [
+      "zsh"
+    ],
+    "OPT_ALL": [
+      "csh",
+      "ksh",
+      "sh",
+      "zsh"
+    ],
+    "OPT_BOURNE": [
+      "ksh",
+      "sh"
+    ],
+    "OPT_BSHELL": [
+      "ksh",
+      "sh",
+      "zsh"
+    ],
+    "OPT_NONBOURNE": [
+      "csh",
+      "zsh"
+    ],
+    "OPT_NONZSH": [
+      "csh",
+      "ksh",
+      "sh"
+    ],
+    "OPT_EMULATE": [],
+    "OPT_SPECIAL": [],
+    "OPT_ALIAS": []
+  },
+  "counts": {
+    "entries": 197,
+    "options": 185,
+    "aliases": 12
+  },
+  "options": [
+    {
+      "name": "aliases",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "ALIASESOPT",
+      "raw_target": "ALIASESOPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "aliasfuncdef",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "ALIASFUNCDEF",
+      "raw_target": "ALIASFUNCDEF",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "allexport",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "ALLEXPORT",
+      "raw_target": "ALLEXPORT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "alwayslastprompt",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "ALWAYSLASTPROMPT",
+      "raw_target": "ALWAYSLASTPROMPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "alwaystoend",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "ALWAYSTOEND",
+      "raw_target": "ALWAYSTOEND",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "appendcreate",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "APPENDCREATE",
+      "raw_target": "APPENDCREATE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "appendhistory",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "APPENDHISTORY",
+      "raw_target": "APPENDHISTORY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autocd",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOCD",
+      "raw_target": "AUTOCD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autocontinue",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOCONTINUE",
+      "raw_target": "AUTOCONTINUE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autolist",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOLIST",
+      "raw_target": "AUTOLIST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "automenu",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOMENU",
+      "raw_target": "AUTOMENU",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autonamedirs",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTONAMEDIRS",
+      "raw_target": "AUTONAMEDIRS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autoparamkeys",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOPARAMKEYS",
+      "raw_target": "AUTOPARAMKEYS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autoparamslash",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOPARAMSLASH",
+      "raw_target": "AUTOPARAMSLASH",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autopushd",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOPUSHD",
+      "raw_target": "AUTOPUSHD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autoremoveslash",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTOREMOVESLASH",
+      "raw_target": "AUTOREMOVESLASH",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "autoresume",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "AUTORESUME",
+      "raw_target": "AUTORESUME",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "badpattern",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "BADPATTERN",
+      "raw_target": "BADPATTERN",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "banghist",
+      "flags": [
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "BANGHIST",
+      "raw_target": "BANGHIST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "bareglobqual",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "BAREGLOBQUAL",
+      "raw_target": "BAREGLOBQUAL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "bashautolist",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "BASHAUTOLIST",
+      "raw_target": "BASHAUTOLIST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "bashrematch",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "BASHREMATCH",
+      "raw_target": "BASHREMATCH",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "beep",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "BEEP",
+      "raw_target": "BEEP",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "bgnice",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "BGNICE",
+      "raw_target": "BGNICE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "braceccl",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "BRACECCL",
+      "raw_target": "BRACECCL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "bsdecho",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_SH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_SH",
+      "emulations": [
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "BSDECHO",
+      "raw_target": "BSDECHO",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "caseglob",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CASEGLOB",
+      "raw_target": "CASEGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "casematch",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CASEMATCH",
+      "raw_target": "CASEMATCH",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "casepaths",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CASEPATHS",
+      "raw_target": "CASEPATHS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cbases",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CBASES",
+      "raw_target": "CBASES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cprecedences",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONZSH",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CPRECEDENCES",
+      "raw_target": "CPRECEDENCES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cdablevars",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CDABLEVARS",
+      "raw_target": "CDABLEVARS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cdsilent",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CDSILENT",
+      "raw_target": "CDSILENT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "chasedots",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CHASEDOTS",
+      "raw_target": "CHASEDOTS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "chaselinks",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CHASELINKS",
+      "raw_target": "CHASELINKS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "checkjobs",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CHECKJOBS",
+      "raw_target": "CHECKJOBS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "checkrunningjobs",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CHECKRUNNINGJOBS",
+      "raw_target": "CHECKRUNNINGJOBS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "clobber",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CLOBBER",
+      "raw_target": "CLOBBER",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "clobberempty",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CLOBBEREMPTY",
+      "raw_target": "CLOBBEREMPTY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "combiningchars",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "COMBININGCHARS",
+      "raw_target": "COMBININGCHARS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "completealiases",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "COMPLETEALIASES",
+      "raw_target": "COMPLETEALIASES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "completeinword",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "COMPLETEINWORD",
+      "raw_target": "COMPLETEINWORD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "continueonerror",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CONTINUEONERROR",
+      "raw_target": "CONTINUEONERROR",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "correct",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CORRECT",
+      "raw_target": "CORRECT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "correctall",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "CORRECTALL",
+      "raw_target": "CORRECTALL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cshjunkiehistory",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CSHJUNKIEHISTORY",
+      "raw_target": "CSHJUNKIEHISTORY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cshjunkieloops",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CSHJUNKIELOOPS",
+      "raw_target": "CSHJUNKIELOOPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cshjunkiequotes",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CSHJUNKIEQUOTES",
+      "raw_target": "CSHJUNKIEQUOTES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cshnullcmd",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CSHNULLCMD",
+      "raw_target": "CSHNULLCMD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "cshnullglob",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "CSHNULLGLOB",
+      "raw_target": "CSHNULLGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "debugbeforecmd",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "DEBUGBEFORECMD",
+      "raw_target": "DEBUGBEFORECMD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "emacs",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "EMACSMODE",
+      "raw_target": "EMACSMODE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "equals",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "EQUALS",
+      "raw_target": "EQUALS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "errexit",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "ERREXIT",
+      "raw_target": "ERREXIT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "errreturn",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "ERRRETURN",
+      "raw_target": "ERRRETURN",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "exec",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "EXECOPT",
+      "raw_target": "EXECOPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "extendedglob",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "EXTENDEDGLOB",
+      "raw_target": "EXTENDEDGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "extendedhistory",
+      "flags": [
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "EXTENDEDHISTORY",
+      "raw_target": "EXTENDEDHISTORY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "evallineno",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "EVALLINENO",
+      "raw_target": "EVALLINENO",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "flowcontrol",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "FLOWCONTROL",
+      "raw_target": "FLOWCONTROL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "forcefloat",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "FORCEFLOAT",
+      "raw_target": "FORCEFLOAT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "functionargzero",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "FUNCTIONARGZERO",
+      "raw_target": "FUNCTIONARGZERO",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "glob",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBOPT",
+      "raw_target": "GLOBOPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globalexport",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBALEXPORT",
+      "raw_target": "GLOBALEXPORT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globalrcs",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBALRCS",
+      "raw_target": "GLOBALRCS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globassign",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_CSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_CSH",
+      "emulations": [
+        "csh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBASSIGN",
+      "raw_target": "GLOBASSIGN",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globcomplete",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBCOMPLETE",
+      "raw_target": "GLOBCOMPLETE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globdots",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBDOTS",
+      "raw_target": "GLOBDOTS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globstarshort",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBSTARSHORT",
+      "raw_target": "GLOBSTARSHORT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "globsubst",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONZSH",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "GLOBSUBST",
+      "raw_target": "GLOBSUBST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "hashcmds",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HASHCMDS",
+      "raw_target": "HASHCMDS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "hashdirs",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HASHDIRS",
+      "raw_target": "HASHDIRS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "hashexecutablesonly",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HASHEXECUTABLESONLY",
+      "raw_target": "HASHEXECUTABLESONLY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "hashlistall",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HASHLISTALL",
+      "raw_target": "HASHLISTALL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histallowclobber",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTALLOWCLOBBER",
+      "raw_target": "HISTALLOWCLOBBER",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histbeep",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTBEEP",
+      "raw_target": "HISTBEEP",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histexpiredupsfirst",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTEXPIREDUPSFIRST",
+      "raw_target": "HISTEXPIREDUPSFIRST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histfcntllock",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTFCNTLLOCK",
+      "raw_target": "HISTFCNTLLOCK",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histfindnodups",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTFINDNODUPS",
+      "raw_target": "HISTFINDNODUPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histignorealldups",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTIGNOREALLDUPS",
+      "raw_target": "HISTIGNOREALLDUPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histignoredups",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTIGNOREDUPS",
+      "raw_target": "HISTIGNOREDUPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histignorespace",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTIGNORESPACE",
+      "raw_target": "HISTIGNORESPACE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histlexwords",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTLEXWORDS",
+      "raw_target": "HISTLEXWORDS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histnofunctions",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTNOFUNCTIONS",
+      "raw_target": "HISTNOFUNCTIONS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histnostore",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTNOSTORE",
+      "raw_target": "HISTNOSTORE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histsubstpattern",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "HISTSUBSTPATTERN",
+      "raw_target": "HISTSUBSTPATTERN",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histreduceblanks",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTREDUCEBLANKS",
+      "raw_target": "HISTREDUCEBLANKS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histsavebycopy",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTSAVEBYCOPY",
+      "raw_target": "HISTSAVEBYCOPY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histsavenodups",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTSAVENODUPS",
+      "raw_target": "HISTSAVENODUPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "histverify",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "HISTVERIFY",
+      "raw_target": "HISTVERIFY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "hup",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "HUP",
+      "raw_target": "HUP",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "ignorebraces",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_SH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_SH",
+      "emulations": [
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "IGNOREBRACES",
+      "raw_target": "IGNOREBRACES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "ignoreclosebraces",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "IGNORECLOSEBRACES",
+      "raw_target": "IGNORECLOSEBRACES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "ignoreeof",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "IGNOREEOF",
+      "raw_target": "IGNOREEOF",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "incappendhistory",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "INCAPPENDHISTORY",
+      "raw_target": "INCAPPENDHISTORY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "incappendhistorytime",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "INCAPPENDHISTORYTIME",
+      "raw_target": "INCAPPENDHISTORYTIME",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "interactive",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "INTERACTIVE",
+      "raw_target": "INTERACTIVE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "interactivecomments",
+      "flags": [
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "INTERACTIVECOMMENTS",
+      "raw_target": "INTERACTIVECOMMENTS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "ksharrays",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "KSHARRAYS",
+      "raw_target": "KSHARRAYS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "kshautoload",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "KSHAUTOLOAD",
+      "raw_target": "KSHAUTOLOAD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "kshglob",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "KSHGLOB",
+      "raw_target": "KSHGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "kshoptionprint",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "KSHOPTIONPRINT",
+      "raw_target": "KSHOPTIONPRINT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "kshtypeset",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "KSHTYPESET",
+      "raw_target": "KSHTYPESET",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "kshzerosubscript",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "KSHZEROSUBSCRIPT",
+      "raw_target": "KSHZEROSUBSCRIPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "listambiguous",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LISTAMBIGUOUS",
+      "raw_target": "LISTAMBIGUOUS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "listbeep",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LISTBEEP",
+      "raw_target": "LISTBEEP",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "listpacked",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LISTPACKED",
+      "raw_target": "LISTPACKED",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "listrowsfirst",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LISTROWSFIRST",
+      "raw_target": "LISTROWSFIRST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "listtypes",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LISTTYPES",
+      "raw_target": "LISTTYPES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "localoptions",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "LOCALOPTIONS",
+      "raw_target": "LOCALOPTIONS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "localloops",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "LOCALLOOPS",
+      "raw_target": "LOCALLOOPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "localpatterns",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "LOCALPATTERNS",
+      "raw_target": "LOCALPATTERNS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "localtraps",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "LOCALTRAPS",
+      "raw_target": "LOCALTRAPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "login",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "LOGINSHELL",
+      "raw_target": "LOGINSHELL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "longlistjobs",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "LONGLISTJOBS",
+      "raw_target": "LONGLISTJOBS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "magicequalsubst",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "MAGICEQUALSUBST",
+      "raw_target": "MAGICEQUALSUBST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "mailwarning",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "MAILWARNING",
+      "raw_target": "MAILWARNING",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "markdirs",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "MARKDIRS",
+      "raw_target": "MARKDIRS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "menucomplete",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "MENUCOMPLETE",
+      "raw_target": "MENUCOMPLETE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "monitor",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "MONITOR",
+      "raw_target": "MONITOR",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "multibyte",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "#ifdef MULTIBYTE_SUPPORT\n\t\t\t      OPT_ALL\n#else\n\t\t\t      0\n#endif",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "MULTIBYTE",
+      "raw_target": "MULTIBYTE",
+      "alias_of": null,
+      "inverted": false,
+      "flag_condition": {
+        "macro": "MULTIBYTE_SUPPORT",
+        "when_defined": [
+          "OPT_ALL"
+        ],
+        "when_undefined": []
+      }
+    },
+    {
+      "name": "multifuncdef",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "MULTIFUNCDEF",
+      "raw_target": "MULTIFUNCDEF",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "multios",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "MULTIOS",
+      "raw_target": "MULTIOS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "nomatch",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "NOMATCH",
+      "raw_target": "NOMATCH",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "notify",
+      "flags": [
+        "OPT_ZSH"
+      ],
+      "raw_flags": "OPT_ZSH",
+      "emulations": [
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "NOTIFY",
+      "raw_target": "NOTIFY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "nullglob",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "NULLGLOB",
+      "raw_target": "NULLGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "numericglobsort",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "NUMERICGLOBSORT",
+      "raw_target": "NUMERICGLOBSORT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "octalzeroes",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_SH"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_SH",
+      "emulations": [
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "OCTALZEROES",
+      "raw_target": "OCTALZEROES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "overstrike",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "OVERSTRIKE",
+      "raw_target": "OVERSTRIKE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pathdirs",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PATHDIRS",
+      "raw_target": "PATHDIRS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pathscript",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PATHSCRIPT",
+      "raw_target": "PATHSCRIPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pipefail",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PIPEFAIL",
+      "raw_target": "PIPEFAIL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixaliases",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXALIASES",
+      "raw_target": "POSIXALIASES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixargzero",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXARGZERO",
+      "raw_target": "POSIXARGZERO",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixbuiltins",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXBUILTINS",
+      "raw_target": "POSIXBUILTINS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixcd",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXCD",
+      "raw_target": "POSIXCD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixidentifiers",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXIDENTIFIERS",
+      "raw_target": "POSIXIDENTIFIERS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixjobs",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXJOBS",
+      "raw_target": "POSIXJOBS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixstrings",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXSTRINGS",
+      "raw_target": "POSIXSTRINGS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "posixtraps",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "POSIXTRAPS",
+      "raw_target": "POSIXTRAPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "printeightbit",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PRINTEIGHTBIT",
+      "raw_target": "PRINTEIGHTBIT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "printexitvalue",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PRINTEXITVALUE",
+      "raw_target": "PRINTEXITVALUE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "privileged",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "PRIVILEGED",
+      "raw_target": "PRIVILEGED",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "promptbang",
+      "flags": [
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PROMPTBANG",
+      "raw_target": "PROMPTBANG",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "promptcr",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PROMPTCR",
+      "raw_target": "PROMPTCR",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "promptpercent",
+      "flags": [
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PROMPTPERCENT",
+      "raw_target": "PROMPTPERCENT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "promptsp",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PROMPTSP",
+      "raw_target": "PROMPTSP",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "promptsubst",
+      "flags": [
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PROMPTSUBST",
+      "raw_target": "PROMPTSUBST",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pushdignoredups",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PUSHDIGNOREDUPS",
+      "raw_target": "PUSHDIGNOREDUPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pushdminus",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PUSHDMINUS",
+      "raw_target": "PUSHDMINUS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pushdsilent",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "PUSHDSILENT",
+      "raw_target": "PUSHDSILENT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "pushdtohome",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "PUSHDTOHOME",
+      "raw_target": "PUSHDTOHOME",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rcexpandparam",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "RCEXPANDPARAM",
+      "raw_target": "RCEXPANDPARAM",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rcquotes",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "RCQUOTES",
+      "raw_target": "RCQUOTES",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rcs",
+      "flags": [
+        "OPT_ALL"
+      ],
+      "raw_flags": "OPT_ALL",
+      "emulations": [
+        "csh",
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "RCS",
+      "raw_target": "RCS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "recexact",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "RECEXACT",
+      "raw_target": "RECEXACT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rematchpcre",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "REMATCHPCRE",
+      "raw_target": "REMATCHPCRE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "restricted",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "RESTRICTED",
+      "raw_target": "RESTRICTED",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rmstarsilent",
+      "flags": [
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "RMSTARSILENT",
+      "raw_target": "RMSTARSILENT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "rmstarwait",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "RMSTARWAIT",
+      "raw_target": "RMSTARWAIT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "sharehistory",
+      "flags": [
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "SHAREHISTORY",
+      "raw_target": "SHAREHISTORY",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shfileexpansion",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHFILEEXPANSION",
+      "raw_target": "SHFILEEXPANSION",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shglob",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHGLOB",
+      "raw_target": "SHGLOB",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shinstdin",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "SHINSTDIN",
+      "raw_target": "SHINSTDIN",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shnullcmd",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHNULLCMD",
+      "raw_target": "SHNULLCMD",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shoptionletters",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHOPTIONLETTERS",
+      "raw_target": "SHOPTIONLETTERS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shortloops",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_NONBOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_NONBOURNE",
+      "emulations": [
+        "csh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHORTLOOPS",
+      "raw_target": "SHORTLOOPS",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shortrepeat",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHORTREPEAT",
+      "raw_target": "SHORTREPEAT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "shwordsplit",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "SHWORDSPLIT",
+      "raw_target": "SHWORDSPLIT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "singlecommand",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "SINGLECOMMAND",
+      "raw_target": "SINGLECOMMAND",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "singlelinezle",
+      "flags": [
+        "OPT_KSH"
+      ],
+      "raw_flags": "OPT_KSH",
+      "emulations": [
+        "ksh"
+      ],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "SINGLELINEZLE",
+      "raw_target": "SINGLELINEZLE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "sourcetrace",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "SOURCETRACE",
+      "raw_target": "SOURCETRACE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "sunkeyboardhack",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "SUNKEYBOARDHACK",
+      "raw_target": "SUNKEYBOARDHACK",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "transientrprompt",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "TRANSIENTRPROMPT",
+      "raw_target": "TRANSIENTRPROMPT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "trapsasync",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "TRAPSASYNC",
+      "raw_target": "TRAPSASYNC",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "typesetsilent",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "TYPESETSILENT",
+      "raw_target": "TYPESETSILENT",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "typesettounset",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BOURNE"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BOURNE",
+      "emulations": [
+        "ksh",
+        "sh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "TYPESETTOUNSET",
+      "raw_target": "TYPESETTOUNSET",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "unset",
+      "flags": [
+        "OPT_EMULATE",
+        "OPT_BSHELL"
+      ],
+      "raw_flags": "OPT_EMULATE|OPT_BSHELL",
+      "emulations": [
+        "ksh",
+        "sh",
+        "zsh"
+      ],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "UNSET",
+      "raw_target": "UNSET",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "verbose",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "VERBOSE",
+      "raw_target": "VERBOSE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "vi",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "VIMODE",
+      "raw_target": "VIMODE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "warncreateglobal",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "WARNCREATEGLOBAL",
+      "raw_target": "WARNCREATEGLOBAL",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "warnnestedvar",
+      "flags": [
+        "OPT_EMULATE"
+      ],
+      "raw_flags": "OPT_EMULATE",
+      "emulations": [],
+      "emulate": true,
+      "special": false,
+      "alias": false,
+      "enum": "WARNNESTEDVAR",
+      "raw_target": "WARNNESTEDVAR",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "xtrace",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "XTRACE",
+      "raw_target": "XTRACE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "zle",
+      "flags": [
+        "OPT_SPECIAL"
+      ],
+      "raw_flags": "OPT_SPECIAL",
+      "emulations": [],
+      "emulate": false,
+      "special": true,
+      "alias": false,
+      "enum": "USEZLE",
+      "raw_target": "USEZLE",
+      "alias_of": null,
+      "inverted": false
+    },
+    {
+      "name": "dvorak",
+      "flags": [],
+      "raw_flags": "0",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": false,
+      "enum": "DVORAK",
+      "raw_target": "DVORAK",
+      "alias_of": null,
+      "inverted": false
+    }
+  ],
+  "aliases": [
+    {
+      "name": "braceexpand",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "IGNOREBRACES",
+      "raw_target": "-IGNOREBRACES",
+      "alias_of": "ignorebraces",
+      "inverted": true
+    },
+    {
+      "name": "dotglob",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "GLOBDOTS",
+      "raw_target": "GLOBDOTS",
+      "alias_of": "globdots",
+      "inverted": false
+    },
+    {
+      "name": "hashall",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "HASHCMDS",
+      "raw_target": "HASHCMDS",
+      "alias_of": "hashcmds",
+      "inverted": false
+    },
+    {
+      "name": "histappend",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "APPENDHISTORY",
+      "raw_target": "APPENDHISTORY",
+      "alias_of": "appendhistory",
+      "inverted": false
+    },
+    {
+      "name": "histexpand",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "BANGHIST",
+      "raw_target": "BANGHIST",
+      "alias_of": "banghist",
+      "inverted": false
+    },
+    {
+      "name": "log",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "HISTNOFUNCTIONS",
+      "raw_target": "-HISTNOFUNCTIONS",
+      "alias_of": "histnofunctions",
+      "inverted": true
+    },
+    {
+      "name": "mailwarn",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "MAILWARNING",
+      "raw_target": "MAILWARNING",
+      "alias_of": "mailwarning",
+      "inverted": false
+    },
+    {
+      "name": "onecmd",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "SINGLECOMMAND",
+      "raw_target": "SINGLECOMMAND",
+      "alias_of": "singlecommand",
+      "inverted": false
+    },
+    {
+      "name": "physical",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "CHASELINKS",
+      "raw_target": "CHASELINKS",
+      "alias_of": "chaselinks",
+      "inverted": false
+    },
+    {
+      "name": "promptvars",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "PROMPTSUBST",
+      "raw_target": "PROMPTSUBST",
+      "alias_of": "promptsubst",
+      "inverted": false
+    },
+    {
+      "name": "stdin",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "SHINSTDIN",
+      "raw_target": "SHINSTDIN",
+      "alias_of": "shinstdin",
+      "inverted": false
+    },
+    {
+      "name": "trackall",
+      "flags": [
+        "OPT_ALIAS"
+      ],
+      "raw_flags": "OPT_ALIAS",
+      "emulations": [],
+      "emulate": false,
+      "special": false,
+      "alias": true,
+      "enum": "HASHCMDS",
+      "raw_target": "HASHCMDS",
+      "alias_of": "hashcmds",
+      "inverted": false
+    }
+  ],
+  "single_letter_options": {
+    "first_letter": "0",
+    "last_letter": "y",
+    "sets": {
+      "zsh": {
+        "slot_count": 74,
+        "active_count": 55,
+        "letters": [
+          {
+            "letter": "0",
+            "enum": "CORRECT",
+            "option": "correct",
+            "inverted": false,
+            "raw_target": "CORRECT"
+          },
+          {
+            "letter": "1",
+            "enum": "PRINTEXITVALUE",
+            "option": "printexitvalue",
+            "inverted": false,
+            "raw_target": "PRINTEXITVALUE"
+          },
+          {
+            "letter": "2",
+            "enum": "BADPATTERN",
+            "option": "badpattern",
+            "inverted": true,
+            "raw_target": "-BADPATTERN"
+          },
+          {
+            "letter": "3",
+            "enum": "NOMATCH",
+            "option": "nomatch",
+            "inverted": true,
+            "raw_target": "-NOMATCH"
+          },
+          {
+            "letter": "4",
+            "enum": "GLOBDOTS",
+            "option": "globdots",
+            "inverted": false,
+            "raw_target": "GLOBDOTS"
+          },
+          {
+            "letter": "5",
+            "enum": "NOTIFY",
+            "option": "notify",
+            "inverted": false,
+            "raw_target": "NOTIFY"
+          },
+          {
+            "letter": "6",
+            "enum": "BGNICE",
+            "option": "bgnice",
+            "inverted": false,
+            "raw_target": "BGNICE"
+          },
+          {
+            "letter": "7",
+            "enum": "IGNOREEOF",
+            "option": "ignoreeof",
+            "inverted": false,
+            "raw_target": "IGNOREEOF"
+          },
+          {
+            "letter": "8",
+            "enum": "MARKDIRS",
+            "option": "markdirs",
+            "inverted": false,
+            "raw_target": "MARKDIRS"
+          },
+          {
+            "letter": "9",
+            "enum": "AUTOLIST",
+            "option": "autolist",
+            "inverted": false,
+            "raw_target": "AUTOLIST"
+          },
+          {
+            "letter": "B",
+            "enum": "BEEP",
+            "option": "beep",
+            "inverted": true,
+            "raw_target": "-BEEP"
+          },
+          {
+            "letter": "C",
+            "enum": "CLOBBER",
+            "option": "clobber",
+            "inverted": true,
+            "raw_target": "-CLOBBER"
+          },
+          {
+            "letter": "D",
+            "enum": "PUSHDTOHOME",
+            "option": "pushdtohome",
+            "inverted": false,
+            "raw_target": "PUSHDTOHOME"
+          },
+          {
+            "letter": "E",
+            "enum": "PUSHDSILENT",
+            "option": "pushdsilent",
+            "inverted": false,
+            "raw_target": "PUSHDSILENT"
+          },
+          {
+            "letter": "F",
+            "enum": "GLOBOPT",
+            "option": "glob",
+            "inverted": true,
+            "raw_target": "-GLOBOPT"
+          },
+          {
+            "letter": "G",
+            "enum": "NULLGLOB",
+            "option": "nullglob",
+            "inverted": false,
+            "raw_target": "NULLGLOB"
+          },
+          {
+            "letter": "H",
+            "enum": "RMSTARSILENT",
+            "option": "rmstarsilent",
+            "inverted": false,
+            "raw_target": "RMSTARSILENT"
+          },
+          {
+            "letter": "I",
+            "enum": "IGNOREBRACES",
+            "option": "ignorebraces",
+            "inverted": false,
+            "raw_target": "IGNOREBRACES"
+          },
+          {
+            "letter": "J",
+            "enum": "AUTOCD",
+            "option": "autocd",
+            "inverted": false,
+            "raw_target": "AUTOCD"
+          },
+          {
+            "letter": "K",
+            "enum": "BANGHIST",
+            "option": "banghist",
+            "inverted": true,
+            "raw_target": "-BANGHIST"
+          },
+          {
+            "letter": "L",
+            "enum": "SUNKEYBOARDHACK",
+            "option": "sunkeyboardhack",
+            "inverted": false,
+            "raw_target": "SUNKEYBOARDHACK"
+          },
+          {
+            "letter": "M",
+            "enum": "SINGLELINEZLE",
+            "option": "singlelinezle",
+            "inverted": false,
+            "raw_target": "SINGLELINEZLE"
+          },
+          {
+            "letter": "N",
+            "enum": "AUTOPUSHD",
+            "option": "autopushd",
+            "inverted": false,
+            "raw_target": "AUTOPUSHD"
+          },
+          {
+            "letter": "O",
+            "enum": "CORRECTALL",
+            "option": "correctall",
+            "inverted": false,
+            "raw_target": "CORRECTALL"
+          },
+          {
+            "letter": "P",
+            "enum": "RCEXPANDPARAM",
+            "option": "rcexpandparam",
+            "inverted": false,
+            "raw_target": "RCEXPANDPARAM"
+          },
+          {
+            "letter": "Q",
+            "enum": "PATHDIRS",
+            "option": "pathdirs",
+            "inverted": false,
+            "raw_target": "PATHDIRS"
+          },
+          {
+            "letter": "R",
+            "enum": "LONGLISTJOBS",
+            "option": "longlistjobs",
+            "inverted": false,
+            "raw_target": "LONGLISTJOBS"
+          },
+          {
+            "letter": "S",
+            "enum": "RECEXACT",
+            "option": "recexact",
+            "inverted": false,
+            "raw_target": "RECEXACT"
+          },
+          {
+            "letter": "T",
+            "enum": "CDABLEVARS",
+            "option": "cdablevars",
+            "inverted": false,
+            "raw_target": "CDABLEVARS"
+          },
+          {
+            "letter": "U",
+            "enum": "MAILWARNING",
+            "option": "mailwarning",
+            "inverted": false,
+            "raw_target": "MAILWARNING"
+          },
+          {
+            "letter": "V",
+            "enum": "PROMPTCR",
+            "option": "promptcr",
+            "inverted": true,
+            "raw_target": "-PROMPTCR"
+          },
+          {
+            "letter": "W",
+            "enum": "AUTORESUME",
+            "option": "autoresume",
+            "inverted": false,
+            "raw_target": "AUTORESUME"
+          },
+          {
+            "letter": "X",
+            "enum": "LISTTYPES",
+            "option": "listtypes",
+            "inverted": false,
+            "raw_target": "LISTTYPES"
+          },
+          {
+            "letter": "Y",
+            "enum": "MENUCOMPLETE",
+            "option": "menucomplete",
+            "inverted": false,
+            "raw_target": "MENUCOMPLETE"
+          },
+          {
+            "letter": "Z",
+            "enum": "USEZLE",
+            "option": "zle",
+            "inverted": false,
+            "raw_target": "USEZLE"
+          },
+          {
+            "letter": "a",
+            "enum": "ALLEXPORT",
+            "option": "allexport",
+            "inverted": false,
+            "raw_target": "ALLEXPORT"
+          },
+          {
+            "letter": "d",
+            "enum": "GLOBALRCS",
+            "option": "globalrcs",
+            "inverted": true,
+            "raw_target": "-GLOBALRCS"
+          },
+          {
+            "letter": "e",
+            "enum": "ERREXIT",
+            "option": "errexit",
+            "inverted": false,
+            "raw_target": "ERREXIT"
+          },
+          {
+            "letter": "f",
+            "enum": "RCS",
+            "option": "rcs",
+            "inverted": true,
+            "raw_target": "-RCS"
+          },
+          {
+            "letter": "g",
+            "enum": "HISTIGNORESPACE",
+            "option": "histignorespace",
+            "inverted": false,
+            "raw_target": "HISTIGNORESPACE"
+          },
+          {
+            "letter": "h",
+            "enum": "HISTIGNOREDUPS",
+            "option": "histignoredups",
+            "inverted": false,
+            "raw_target": "HISTIGNOREDUPS"
+          },
+          {
+            "letter": "i",
+            "enum": "INTERACTIVE",
+            "option": "interactive",
+            "inverted": false,
+            "raw_target": "INTERACTIVE"
+          },
+          {
+            "letter": "k",
+            "enum": "INTERACTIVECOMMENTS",
+            "option": "interactivecomments",
+            "inverted": false,
+            "raw_target": "INTERACTIVECOMMENTS"
+          },
+          {
+            "letter": "l",
+            "enum": "LOGINSHELL",
+            "option": "login",
+            "inverted": false,
+            "raw_target": "LOGINSHELL"
+          },
+          {
+            "letter": "m",
+            "enum": "MONITOR",
+            "option": "monitor",
+            "inverted": false,
+            "raw_target": "MONITOR"
+          },
+          {
+            "letter": "n",
+            "enum": "EXECOPT",
+            "option": "exec",
+            "inverted": true,
+            "raw_target": "-EXECOPT"
+          },
+          {
+            "letter": "p",
+            "enum": "PRIVILEGED",
+            "option": "privileged",
+            "inverted": false,
+            "raw_target": "PRIVILEGED"
+          },
+          {
+            "letter": "r",
+            "enum": "RESTRICTED",
+            "option": "restricted",
+            "inverted": false,
+            "raw_target": "RESTRICTED"
+          },
+          {
+            "letter": "s",
+            "enum": "SHINSTDIN",
+            "option": "shinstdin",
+            "inverted": false,
+            "raw_target": "SHINSTDIN"
+          },
+          {
+            "letter": "t",
+            "enum": "SINGLECOMMAND",
+            "option": "singlecommand",
+            "inverted": false,
+            "raw_target": "SINGLECOMMAND"
+          },
+          {
+            "letter": "u",
+            "enum": "UNSET",
+            "option": "unset",
+            "inverted": true,
+            "raw_target": "-UNSET"
+          },
+          {
+            "letter": "v",
+            "enum": "VERBOSE",
+            "option": "verbose",
+            "inverted": false,
+            "raw_target": "VERBOSE"
+          },
+          {
+            "letter": "w",
+            "enum": "CHASELINKS",
+            "option": "chaselinks",
+            "inverted": false,
+            "raw_target": "CHASELINKS"
+          },
+          {
+            "letter": "x",
+            "enum": "XTRACE",
+            "option": "xtrace",
+            "inverted": false,
+            "raw_target": "XTRACE"
+          },
+          {
+            "letter": "y",
+            "enum": "SHWORDSPLIT",
+            "option": "shwordsplit",
+            "inverted": false,
+            "raw_target": "SHWORDSPLIT"
+          }
+        ]
+      },
+      "ksh": {
+        "slot_count": 74,
+        "active_count": 18,
+        "letters": [
+          {
+            "letter": "C",
+            "enum": "CLOBBER",
+            "option": "clobber",
+            "inverted": true,
+            "raw_target": "-CLOBBER"
+          },
+          {
+            "letter": "T",
+            "enum": "TRAPSASYNC",
+            "option": "trapsasync",
+            "inverted": false,
+            "raw_target": "TRAPSASYNC"
+          },
+          {
+            "letter": "X",
+            "enum": "MARKDIRS",
+            "option": "markdirs",
+            "inverted": false,
+            "raw_target": "MARKDIRS"
+          },
+          {
+            "letter": "a",
+            "enum": "ALLEXPORT",
+            "option": "allexport",
+            "inverted": false,
+            "raw_target": "ALLEXPORT"
+          },
+          {
+            "letter": "b",
+            "enum": "NOTIFY",
+            "option": "notify",
+            "inverted": false,
+            "raw_target": "NOTIFY"
+          },
+          {
+            "letter": "e",
+            "enum": "ERREXIT",
+            "option": "errexit",
+            "inverted": false,
+            "raw_target": "ERREXIT"
+          },
+          {
+            "letter": "f",
+            "enum": "GLOBOPT",
+            "option": "glob",
+            "inverted": true,
+            "raw_target": "-GLOBOPT"
+          },
+          {
+            "letter": "i",
+            "enum": "INTERACTIVE",
+            "option": "interactive",
+            "inverted": false,
+            "raw_target": "INTERACTIVE"
+          },
+          {
+            "letter": "l",
+            "enum": "LOGINSHELL",
+            "option": "login",
+            "inverted": false,
+            "raw_target": "LOGINSHELL"
+          },
+          {
+            "letter": "m",
+            "enum": "MONITOR",
+            "option": "monitor",
+            "inverted": false,
+            "raw_target": "MONITOR"
+          },
+          {
+            "letter": "n",
+            "enum": "EXECOPT",
+            "option": "exec",
+            "inverted": true,
+            "raw_target": "-EXECOPT"
+          },
+          {
+            "letter": "p",
+            "enum": "PRIVILEGED",
+            "option": "privileged",
+            "inverted": false,
+            "raw_target": "PRIVILEGED"
+          },
+          {
+            "letter": "r",
+            "enum": "RESTRICTED",
+            "option": "restricted",
+            "inverted": false,
+            "raw_target": "RESTRICTED"
+          },
+          {
+            "letter": "s",
+            "enum": "SHINSTDIN",
+            "option": "shinstdin",
+            "inverted": false,
+            "raw_target": "SHINSTDIN"
+          },
+          {
+            "letter": "t",
+            "enum": "SINGLECOMMAND",
+            "option": "singlecommand",
+            "inverted": false,
+            "raw_target": "SINGLECOMMAND"
+          },
+          {
+            "letter": "u",
+            "enum": "UNSET",
+            "option": "unset",
+            "inverted": true,
+            "raw_target": "-UNSET"
+          },
+          {
+            "letter": "v",
+            "enum": "VERBOSE",
+            "option": "verbose",
+            "inverted": false,
+            "raw_target": "VERBOSE"
+          },
+          {
+            "letter": "x",
+            "enum": "XTRACE",
+            "option": "xtrace",
+            "inverted": false,
+            "raw_target": "XTRACE"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -377,9 +377,7 @@ impl Workspace {
 
     /// The diagnostics found for `uri`.
     pub fn diagnostics(&self, uri: &Uri) -> Option<Vec<Diagnostic>> {
-        self.analyses
-            .diagnostics(uri)
-            .map(|diagnostics| diagnostics.to_vec())
+        self.analyses.diagnostics(uri)
     }
 
     /// The reference locations for the item at `position` in `uri`.
