@@ -9,12 +9,12 @@ use tree_sitter::Node;
 
 use crate::analysis::helpers::{node_text, operands};
 use crate::analysis::{Analyzer, DocumentContext};
+use crate::paths::{literal_path, self_directory_path};
 
 use super::helpers::{
-    Declaration, Extent, GlobImport, Import, ItemReferences, Namespace, Reference,
+    Declaration, Extent, GlobImport, Import, ImportPath, ItemReferences, Namespace, Reference,
     ReferenceResults, UnresolvedReference, assignment_name, declaration_is_global, declared_locals,
-    is_arithmetic_identifier, is_variable_continue, is_variable_start, literal_path,
-    self_directory_path, strip_zsh_qualifier,
+    is_arithmetic_identifier, is_variable_continue, is_variable_start, strip_zsh_qualifier,
 };
 
 /// The command name that defines shell aliases.
@@ -46,6 +46,7 @@ struct PendingImportPath {
     raw: String,
     /// Whether statically-known variables may be substituted into this operand.
     foldable: bool,
+    extent: Extent,
 }
 
 /// A `source` command collected during the tree-traversal, before its URI is
@@ -173,12 +174,16 @@ impl GlobalReferenceAnalyzer {
                 .paths
                 .iter()
                 .map(|pending_path| {
-                    if pending_path.foldable {
+                    let path = if pending_path.foldable {
                         fold_source_operand(&pending_path.raw, variables)
                             .map(|folded| folded.path)
                             .unwrap_or_else(|| pending_path.raw.clone())
                     } else {
                         pending_path.raw.clone()
+                    };
+                    ImportPath {
+                        path,
+                        extent: pending_path.extent,
                     }
                 })
                 .collect();
@@ -335,6 +340,7 @@ impl GlobalReferenceAnalyzer {
             paths.push(PendingImportPath {
                 raw: raw.to_string(),
                 foldable,
+                extent: Extent::from_node(operand, text),
             });
         }
         self.pending_imports.push(PendingImport { paths });
@@ -467,7 +473,10 @@ fn fold_source_operand(raw: &str, variables: &HashMap<String, String>) -> Option
 
 /// Folds a variable assignment's right-hand side into a usable path string.
 fn fold_variable_value(source: &Uri, raw: &str) -> Option<String> {
-    if let Some(path) = self_directory_path(source, raw) {
+    if let Some(path) = source
+        .to_file_path()
+        .and_then(|source| self_directory_path(&source, raw))
+    {
         return valid_variable_value(path.to_string_lossy().into_owned());
     }
     if raw.contains('$') {
@@ -978,6 +987,10 @@ mod tests {
         analyzer_of(text).results().glob_imports.to_vec()
     }
 
+    fn paths(import: &Import) -> Vec<String> {
+        import.paths.iter().map(|path| path.path.clone()).collect()
+    }
+
     fn extent(start: (u32, u32), end: (u32, u32)) -> Extent {
         Extent {
             start: Position {
@@ -1402,12 +1415,12 @@ mod tests {
 
         assert_eq!(imports.len(), 6);
         assert!(imports.iter().all(|import| import.uri == uri("/tmp/a.zsh")));
-        assert_eq!(imports[0].paths, ["~/.zshrc"]);
-        assert_eq!(imports[1].paths, ["./lib.zsh"]);
-        assert_eq!(imports[2].paths, ["\"$ZDOTDIR/.zshrc\""]);
-        assert_eq!(imports[3].paths, ["<(echo hi)"]);
-        assert_eq!(imports[4].paths, ["*.zsh"]);
-        assert_eq!(imports[5].paths, ["a.zsh", "b.zsh"]);
+        assert_eq!(paths(&imports[0]), ["~/.zshrc"]);
+        assert_eq!(paths(&imports[1]), ["./lib.zsh"]);
+        assert_eq!(paths(&imports[2]), ["\"$ZDOTDIR/.zshrc\""]);
+        assert_eq!(paths(&imports[3]), ["<(echo hi)"]);
+        assert_eq!(paths(&imports[4]), ["*.zsh"]);
+        assert_eq!(paths(&imports[5]), ["a.zsh", "b.zsh"]);
     }
 
     #[test]
@@ -1449,6 +1462,14 @@ mod tests {
     }
 
     #[test]
+    fn folded_source_operands_keep_their_extent() {
+        let imports = imports_of("ZSH=/opt/zsh\nsource $ZSH/lib.zsh\n");
+
+        assert_eq!(imports[0].paths[0].path, "/opt/zsh/lib.zsh");
+        assert_eq!(imports[0].paths[0].extent, extent((1, 7), (1, 19)));
+    }
+
+    #[test]
     fn variable_table_folds_local_source_operands() {
         let imports = imports_of(concat!(
             "ZSH=/opt/zsh\n",
@@ -1456,23 +1477,23 @@ mod tests {
             "source \"${ZSH}/lib/compfix.zsh\"\n",
         ));
 
-        assert_eq!(imports[0].paths, ["/opt/zsh/oh-my-zsh.sh"]);
-        assert_eq!(imports[1].paths, ["/opt/zsh/lib/compfix.zsh"]);
+        assert_eq!(paths(&imports[0]), ["/opt/zsh/oh-my-zsh.sh"]);
+        assert_eq!(paths(&imports[1]), ["/opt/zsh/lib/compfix.zsh"]);
     }
 
     #[test]
     fn variable_table_uses_assignments_anywhere_in_the_file() {
         let imports = imports_of("source $ZSH/x.zsh\nZSH=/opt/zsh\n");
-        assert_eq!(imports[0].paths, ["/opt/zsh/x.zsh"]);
+        assert_eq!(paths(&imports[0]), ["/opt/zsh/x.zsh"]);
     }
 
     #[test]
     fn variable_table_refuses_duplicate_and_conditional_assignments() {
         let duplicate = "ZSH=/opt/a\nZSH=/opt/b\nsource $ZSH/x.zsh\n";
-        assert_eq!(imports_of(duplicate)[0].paths, ["$ZSH/x.zsh"]);
+        assert_eq!(paths(&imports_of(duplicate)[0]), ["$ZSH/x.zsh"]);
 
         let conditional = "if true; then\n  ZSH=/opt/zsh\nfi\nsource $ZSH/x.zsh\n";
-        assert_eq!(imports_of(conditional)[0].paths, ["$ZSH/x.zsh"]);
+        assert_eq!(paths(&imports_of(conditional)[0]), ["$ZSH/x.zsh"]);
     }
 
     #[test]
@@ -1491,26 +1512,26 @@ mod tests {
         let aliases = home.join(".aliases");
         let other = home.join(".other").join("lib.zsh");
 
-        assert_eq!(imports[0].paths, [ohmy.to_string_lossy().into_owned()]);
-        assert_eq!(imports[1].paths, [aliases.to_string_lossy().into_owned()]);
-        assert_eq!(imports[2].paths, [other.to_string_lossy().into_owned()]);
+        assert_eq!(paths(&imports[0]), [ohmy.to_string_lossy().into_owned()]);
+        assert_eq!(paths(&imports[1]), [aliases.to_string_lossy().into_owned()]);
+        assert_eq!(paths(&imports[2]), [other.to_string_lossy().into_owned()]);
     }
 
     #[test]
     fn variable_table_handles_default_expansion_only_through_known_variable() {
         let known = "ZSH=/opt/zsh\nsource ${ZSH:-/fallback}/oh-my-zsh.sh\n";
-        assert_eq!(imports_of(known)[0].paths, ["/opt/zsh/oh-my-zsh.sh"]);
+        assert_eq!(paths(&imports_of(known)[0]), ["/opt/zsh/oh-my-zsh.sh"]);
 
         let unknown = "source ${ZSH:-/fallback}/oh-my-zsh.sh\n";
         assert_eq!(
-            imports_of(unknown)[0].paths,
+            paths(&imports_of(unknown)[0]),
             ["${ZSH:-/fallback}/oh-my-zsh.sh"]
         );
 
         for operator in [":=", ":?", ":+"] {
             let text = format!("ZSH=/opt/zsh\nsource ${{ZSH{operator}/fallback}}/x.zsh\n");
             assert_eq!(
-                imports_of(&text)[0].paths,
+                paths(&imports_of(&text)[0]),
                 [format!("${{ZSH{operator}/fallback}}/x.zsh")]
             );
         }
@@ -1519,13 +1540,13 @@ mod tests {
     #[test]
     fn single_quoted_variables_do_not_fold() {
         let imports = imports_of("ZSH=/opt/zsh\nsource '$ZSH/x.zsh'\n");
-        assert_eq!(imports[0].paths, ["'$ZSH/x.zsh'"]);
+        assert_eq!(paths(&imports[0]), ["'$ZSH/x.zsh'"]);
     }
 
     #[test]
     fn variable_table_folds_glob_imports() {
         let text = "ZSH=/opt/zsh\nsource $ZSH/lib/*.zsh\n";
-        assert_eq!(imports_of(text)[0].paths, ["/opt/zsh/lib/*.zsh"]);
+        assert_eq!(paths(&imports_of(text)[0]), ["/opt/zsh/lib/*.zsh"]);
         assert_eq!(glob_imports_of(text)[0].glob, "/opt/zsh/lib/*.zsh");
     }
 
@@ -1550,13 +1571,13 @@ mod tests {
         );
 
         assert_eq!(glob_imports_of(text)[0].glob, "./lib/*.zsh");
-        assert_eq!(imports_of(text)[0].paths, ["$f"]);
+        assert_eq!(paths(&imports_of(text)[0]), ["$f"]);
     }
 
     #[test]
     fn self_directory_variable_values_fold() {
         let imports = imports_of("ROOT=${0:A:h}\nsource $ROOT/lib.zsh\n");
-        assert_eq!(imports[0].paths, ["/tmp/lib.zsh"]);
+        assert_eq!(paths(&imports[0]), ["/tmp/lib.zsh"]);
     }
 
     #[test]

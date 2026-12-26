@@ -15,7 +15,8 @@ use tower_lsp_server::ls_types::{
 use tree_sitter::{Node, Tree, TreeCursor};
 
 use crate::diagnostics::{
-    OptionDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer, UnusedLocalDiagnosticsAnalyzer,
+    OptionDiagnosticsAnalyzer, SourceDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer,
+    UnusedLocalDiagnosticsAnalyzer,
 };
 use crate::folding::FoldingAnalyzer;
 use crate::references::{
@@ -71,6 +72,7 @@ struct DocumentAnalyses {
     local_references: LocalReferenceAnalyzer,
     syntax_diagnostics: SyntaxDiagnosticsAnalyzer,
     option_diagnostics: OptionDiagnosticsAnalyzer,
+    source_diagnostics: SourceDiagnosticsAnalyzer,
     unused_local_diagnostics: UnusedLocalDiagnosticsAnalyzer,
 }
 
@@ -109,6 +111,9 @@ impl AnalysisStore {
         analyses
             .unused_local_diagnostics
             .update(analyses.local_references.results());
+        analyses
+            .source_diagnostics
+            .update(analyses.references.results().imports);
 
         self.resolver.update(uri, analyses.references.results())
     }
@@ -149,6 +154,7 @@ impl AnalysisStore {
         self.documents.get(uri).map(|analyses| {
             let mut diagnostics = analyses.syntax_diagnostics.results().to_vec();
             diagnostics.extend_from_slice(analyses.option_diagnostics.results());
+            diagnostics.extend_from_slice(analyses.source_diagnostics.results());
             diagnostics.extend_from_slice(analyses.unused_local_diagnostics.results());
             diagnostics
         })
@@ -382,6 +388,25 @@ mod tests {
             .map(|diagnostic| diagnostic.message.as_str())
             .collect();
         assert_eq!(messages, ["unused local variable `UNUSED`"]);
+    }
+
+    #[test]
+    fn analyze_reports_missing_source_diagnostics() {
+        let missing = format!("/zsh-ls-no-such-dir-{}/missing.zsh", std::process::id());
+        let text = format!("source {missing}\n");
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(&text), &text);
+
+        let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
+        let messages: Vec<&str> = diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect();
+        assert_eq!(
+            messages,
+            [format!("sourced file `{missing}` does not exist")]
+        );
     }
 
     #[test]

@@ -2,6 +2,7 @@ mod analysis;
 mod diagnostics;
 mod documents;
 mod folding;
+mod paths;
 mod references;
 mod server;
 mod symbols;

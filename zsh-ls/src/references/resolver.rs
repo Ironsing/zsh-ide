@@ -9,9 +9,9 @@ use tower_lsp_server::ls_types::{Location, Position, Uri};
 use super::graph::ImportGraph;
 use super::helpers::{
     GlobImport, Import, ItemReferences, Namespace, ReferenceResults, UnresolvedReference,
-    expand_braces, has_wildcard, literal_path, matches_component, normalize_path,
-    self_directory_path,
+    expand_braces, has_wildcard, matches_component,
 };
+use crate::paths::{normalize_path, resolve_source_path};
 
 /// One document's contribution to cross-document resolution.
 #[derive(Debug, Clone)]
@@ -30,7 +30,7 @@ impl DocumentFacts {
 
         for import in &self.imports {
             for path in &import.paths {
-                let Some(target) = resolve_import_uri(&import.uri, path) else {
+                let Some(target) = resolve_import_uri(&import.uri, &path.path) else {
                     continue;
                 };
                 if seen.insert(target.clone()) {
@@ -250,17 +250,10 @@ fn add_scope(
 }
 
 /// Resolves an import operand against its containing document.
-///
-/// Supports literal paths and self-directory expressions of the form
-/// `${0:A:h}` (with `:h` repeatable).
-pub(super) fn resolve_import_uri(source: &Uri, raw: &str) -> Option<Uri> {
-    let path = self_directory_path(source, raw).or_else(|| literal_path(raw))?;
-    let absolute = if path.is_absolute() {
-        path
-    } else {
-        source.to_file_path()?.parent()?.join(path)
-    };
-    Uri::from_file_path(normalize_path(&absolute))
+fn resolve_import_uri(source: &Uri, raw: &str) -> Option<Uri> {
+    let source = source.to_file_path()?;
+    let path = resolve_source_path(&source, raw)?;
+    Uri::from_file_path(path)
 }
 
 /// Expands a static glob import against its containing document's directory.
@@ -434,10 +427,11 @@ mod tests {
     use tower_lsp_server::ls_types::{Location, Position, Uri};
     use tree_sitter::{Parser, Tree};
 
-    use super::super::helpers::{Extent, self_directory_path};
+    use super::super::helpers::Extent;
     use super::resolve_import_uri;
     use super::*;
     use crate::analysis::{Analyzer, DocumentContext};
+    use crate::paths::self_directory_path;
     use crate::references::GlobalReferenceAnalyzer;
 
     fn parse(text: &str) -> Tree {
@@ -646,7 +640,13 @@ mod tests {
     #[test]
     fn single_quoted_self_directory_is_literal() {
         let source = uri("/tmp/scripts/main.zsh");
-        assert!(self_directory_path(&source, "'${0:A:h}/lib.zsh'").is_none());
+        assert!(
+            self_directory_path(
+                &PathBuf::from("/tmp/scripts/main.zsh"),
+                "'${0:A:h}/lib.zsh'"
+            )
+            .is_none()
+        );
         assert_eq!(
             resolve_import_uri(&source, "'${0:A:h}/lib.zsh'"),
             Some(
