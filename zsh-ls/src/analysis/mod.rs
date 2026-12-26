@@ -1,7 +1,8 @@
 //! Runs the document analyses over a parse tree.
 //!
-//! Every analysis is an [`Analyzer`], which is passed each node of the tree
+//! Per-node analyses are [`Analyzer`]s, which are passed each node of the tree
 //! in document order. One traversal of the parse tree runs every analyzer.
+//! Analyses that need another analysis's completed results run afterward.
 
 pub(crate) mod helpers;
 
@@ -13,7 +14,9 @@ use tower_lsp_server::ls_types::{
 };
 use tree_sitter::{Node, Tree, TreeCursor};
 
-use crate::diagnostics::{OptionDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer};
+use crate::diagnostics::{
+    OptionDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer, UnusedLocalDiagnosticsAnalyzer,
+};
 use crate::folding::FoldingAnalyzer;
 use crate::references::{
     GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, LocalReferenceAnalyzer,
@@ -68,6 +71,7 @@ struct DocumentAnalyses {
     local_references: LocalReferenceAnalyzer,
     syntax_diagnostics: SyntaxDiagnosticsAnalyzer,
     option_diagnostics: OptionDiagnosticsAnalyzer,
+    unused_local_diagnostics: UnusedLocalDiagnosticsAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
@@ -101,6 +105,10 @@ impl AnalysisStore {
 
             run(tree, &context, &mut analyzers);
         }
+
+        analyses
+            .unused_local_diagnostics
+            .update(analyses.local_references.results());
 
         self.resolver.update(uri, analyses.references.results())
     }
@@ -141,6 +149,7 @@ impl AnalysisStore {
         self.documents.get(uri).map(|analyses| {
             let mut diagnostics = analyses.syntax_diagnostics.results().to_vec();
             diagnostics.extend_from_slice(analyses.option_diagnostics.results());
+            diagnostics.extend_from_slice(analyses.unused_local_diagnostics.results());
             diagnostics
         })
     }
@@ -358,6 +367,21 @@ mod tests {
             .map(|diagnostic| diagnostic.message.as_str())
             .collect();
         assert_eq!(messages, ["unexpected `)`", "unknown option `bogus`"]);
+    }
+
+    #[test]
+    fn analyze_reports_unused_local_diagnostics() {
+        let text = "foo() {\n  local UNUSED=1\n}\n";
+        let mut store = AnalysisStore::default();
+        let uri = uri("/tmp/a.zsh");
+        store.analyze(&uri, &parse(text), text);
+
+        let diagnostics = store.diagnostics(&uri).expect("diagnostics recorded");
+        let messages: Vec<&str> = diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect();
+        assert_eq!(messages, ["unused local variable `UNUSED`"]);
     }
 
     #[test]
