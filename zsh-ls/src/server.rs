@@ -1,7 +1,8 @@
 //! Implements the language server: responds to LSP requests and handles LSP notifications.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{RwLock, RwLockWriteGuard};
+use std::sync::{Mutex, RwLock, RwLockWriteGuard};
 
 use tower_lsp_server::jsonrpc::Result;
 use tower_lsp_server::ls_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
@@ -33,6 +34,9 @@ pub struct Server {
     /// Documents and analyses. Behind a lock because `LanguageServer`
     /// implementers have to be ```Send + Sync + `static.```
     workspace: RwLock<Workspace>,
+
+    /// The most recently published diagnostics for each URI.
+    published_diagnostics: Mutex<HashMap<Uri, Vec<Diagnostic>>>,
 
     /// Whether the client supports dynamic watched-file registration.
     watched_files_dynamic_registration: AtomicBool,
@@ -68,6 +72,37 @@ impl Server {
             return;
         };
         client.publish_diagnostics(uri, diagnostics, None).await;
+    }
+
+    /// Publishes diagnostics for currently loaded documents when they changed,
+    /// and clears diagnostics for URIs that are no longer loaded.
+    async fn sync_diagnostics(&self) {
+        let current = {
+            let workspace = self.workspace.read().expect("workspace lock poisoned");
+            workspace
+                .uris()
+                .into_iter()
+                .map(|uri| {
+                    let diagnostics = workspace.diagnostics(&uri).unwrap_or_default();
+                    (uri, diagnostics)
+                })
+                .collect()
+        };
+
+        let (removed, changed) = {
+            let mut published = self
+                .published_diagnostics
+                .lock()
+                .expect("published diagnostics lock poisoned");
+            diagnostics_to_publish(&mut published, current)
+        };
+
+        for uri in removed {
+            self.publish_diagnostics(uri, Vec::new()).await;
+        }
+        for (uri, diagnostics) in changed {
+            self.publish_diagnostics(uri, diagnostics).await;
+        }
     }
 
     /// Registers watched-file notifications for `roots`, optionally replacing
@@ -127,19 +162,20 @@ impl LanguageServer for Server {
     }
 
     async fn initialized(&self, _params: InitializedParams) {
-        if !self
-            .watched_files_dynamic_registration
-            .load(Ordering::Relaxed)
-        {
-            return;
-        }
         let roots = self
             .workspace
             .read()
             .expect("workspace lock poisoned")
             .workspace_roots()
             .to_vec();
-        self.register_watched_files(&roots, false).await;
+        if self
+            .watched_files_dynamic_registration
+            .load(Ordering::Relaxed)
+        {
+            self.register_watched_files(&roots, false).await;
+        }
+        self.workspace().scan_workspace_roots();
+        self.sync_diagnostics().await;
     }
 
     async fn did_change_workspace_folders(&self, params: DidChangeWorkspaceFoldersParams) {
@@ -155,53 +191,47 @@ impl LanguageServer for Server {
             .into_iter()
             .map(|folder| folder.uri)
             .collect();
-        let has_added = !added.is_empty();
-        let roots = {
+        let has_removed = !removed.is_empty();
+        let (roots, effective_added) = {
             let mut workspace = self.workspace();
-            workspace.workspace_folders_changed(added, removed);
-            workspace.workspace_roots().to_vec()
+            let effective_added = workspace.update_workspace_folders(added, removed);
+            (workspace.workspace_roots().to_vec(), effective_added)
         };
-        if has_added
+        if (!effective_added.is_empty() || has_removed)
             && self
                 .watched_files_dynamic_registration
                 .load(Ordering::Relaxed)
         {
             self.register_watched_files(&roots, true).await;
         }
+        self.workspace().scan_workspace_roots_for(&effective_added);
+        self.sync_diagnostics().await;
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
-        let item = params.text_document;
-        let uri = item.uri.clone();
-        let diagnostics = {
-            let mut workspace = self.workspace();
-            workspace.open(item);
-            workspace.diagnostics(&uri).unwrap_or_default()
-        };
-        self.publish_diagnostics(uri, diagnostics).await;
+        self.workspace().open(params.text_document);
+        self.sync_diagnostics().await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
         self.workspace().watched_files_changed(params.changes);
+        self.sync_diagnostics().await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
-        let uri = params.text_document.uri.clone();
-        let diagnostics = {
+        {
             let mut workspace = self.workspace();
             if let Err(err) = workspace.change(params) {
                 eprintln!("zsh-lsp: ignoring textDocument/didChange: {err}");
                 return;
             }
-            workspace.diagnostics(&uri).unwrap_or_default()
-        };
-        self.publish_diagnostics(uri, diagnostics).await;
+        }
+        self.sync_diagnostics().await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        let uri = params.text_document.uri;
-        self.workspace().close(&uri);
-        self.publish_diagnostics(uri, Vec::new()).await;
+        self.workspace().close(&params.text_document.uri);
+        self.sync_diagnostics().await;
     }
 
     async fn folding_range(&self, params: FoldingRangeParams) -> Result<Option<Vec<FoldingRange>>> {
@@ -282,6 +312,35 @@ impl LanguageServer for Server {
     async fn shutdown(&self) -> Result<()> {
         Ok(())
     }
+}
+
+/// Updates the published-diagnostics cache and returns URIs to clear and
+/// documents whose diagnostics changed.
+fn diagnostics_to_publish(
+    published: &mut HashMap<Uri, Vec<Diagnostic>>,
+    current: Vec<(Uri, Vec<Diagnostic>)>,
+) -> (Vec<Uri>, Vec<(Uri, Vec<Diagnostic>)>) {
+    let current_uris: HashSet<Uri> = current.iter().map(|(uri, _)| uri.clone()).collect();
+    let mut removed: Vec<Uri> = published
+        .keys()
+        .filter(|uri| !current_uris.contains(*uri))
+        .cloned()
+        .collect();
+    removed.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+    for uri in &removed {
+        published.remove(uri);
+    }
+
+    let mut changed = Vec::new();
+    for (uri, diagnostics) in current {
+        if published.get(&uri) == Some(&diagnostics) {
+            continue;
+        }
+        published.insert(uri.clone(), diagnostics.clone());
+        changed.push((uri, diagnostics));
+    }
+
+    (removed, changed)
 }
 
 /// Extracts watched-file support flags from initialize parameters.
@@ -383,10 +442,10 @@ fn zsh_ish_watchers(roots: &[Uri], relative_pattern_support: bool) -> Vec<FileSy
 mod tests {
     use super::*;
     use tower_lsp_server::ls_types::{
-        DocumentHighlightKind, FileChangeType, FileEvent, PartialResultParams, Position, Range,
-        ReferenceContext, SymbolKind, TextDocumentIdentifier, TextDocumentItem,
-        TextDocumentPositionParams, TextEdit, Uri, WorkDoneProgressParams, WorkspaceFolder,
-        WorkspaceFoldersChangeEvent,
+        DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentHighlightKind,
+        FileChangeType, FileEvent, PartialResultParams, Position, Range, ReferenceContext,
+        SymbolKind, TextDocumentIdentifier, TextDocumentItem, TextDocumentPositionParams, TextEdit,
+        Uri, WorkDoneProgressParams, WorkspaceFolder, WorkspaceFoldersChangeEvent,
     };
 
     fn uri(path: &str) -> Uri {
@@ -468,6 +527,115 @@ mod tests {
             version: 1,
             text: text.to_string(),
         });
+    }
+
+    #[tokio::test]
+    async fn did_open_and_close_sync_published_diagnostics() {
+        let server = Server::new();
+        let a_uri = uri("/tmp/a.zsh");
+        server
+            .did_open(DidOpenTextDocumentParams {
+                text_document: TextDocumentItem {
+                    uri: a_uri.clone(),
+                    language_id: "zsh".to_string(),
+                    version: 1,
+                    text: "echo hi\n".to_string(),
+                },
+            })
+            .await;
+        assert_eq!(
+            server
+                .published_diagnostics
+                .lock()
+                .expect("published diagnostics lock")
+                .keys()
+                .cloned()
+                .collect::<HashSet<_>>(),
+            HashSet::from([a_uri.clone()])
+        );
+
+        server
+            .did_close(DidCloseTextDocumentParams {
+                text_document: TextDocumentIdentifier { uri: a_uri },
+            })
+            .await;
+        assert!(
+            server
+                .published_diagnostics
+                .lock()
+                .expect("published diagnostics lock")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn diagnostics_to_publish_skips_unchanged_and_clears_removed() {
+        let mut cache = HashMap::new();
+        let file_uri = uri("/tmp/a.zsh");
+        let diagnostics = vec![Diagnostic::default()];
+
+        let (removed, changed) =
+            diagnostics_to_publish(&mut cache, vec![(file_uri.clone(), diagnostics.clone())]);
+        assert!(removed.is_empty());
+        assert_eq!(changed.len(), 1);
+        assert_eq!(cache.get(&file_uri), Some(&diagnostics));
+
+        let (removed, changed) =
+            diagnostics_to_publish(&mut cache, vec![(file_uri.clone(), diagnostics)]);
+        assert!(removed.is_empty());
+        assert!(changed.is_empty());
+
+        let (removed, changed) = diagnostics_to_publish(&mut cache, Vec::new());
+        assert_eq!(removed, [file_uri]);
+        assert!(changed.is_empty());
+        assert!(cache.is_empty());
+    }
+
+    #[tokio::test]
+    async fn initialized_scans_workspace_roots_publishes_diagnostics_without_open_documents() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock is after epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "zsh-ls-server-initialized-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp directory is created");
+        let file_path = dir.join("broken.zsh");
+        std::fs::write(&file_path, "echo )\n").expect("broken file is written");
+        let root_uri = Uri::from_file_path(&dir).expect("valid root uri");
+        let file_uri = Uri::from_file_path(&file_path).expect("valid file uri");
+
+        let server = Server::new();
+        let mut params = InitializeParams::default();
+        params.workspace_folders = Some(vec![WorkspaceFolder {
+            uri: root_uri,
+            name: "project".to_string(),
+        }]);
+        server
+            .initialize(params)
+            .await
+            .expect("initialize succeeds");
+        server.initialized(InitializedParams {}).await;
+
+        {
+            let workspace = server.workspace.read().expect("workspace lock");
+            assert!(workspace.workspace_roots().len() == 1);
+            assert_eq!(workspace.diagnostics(&file_uri).map(|d| d.len()), Some(1));
+        }
+
+        let published = server
+            .published_diagnostics
+            .lock()
+            .expect("published diagnostics lock");
+        assert_eq!(
+            published
+                .get(&file_uri)
+                .map(|diagnostics| diagnostics.len()),
+            Some(1)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

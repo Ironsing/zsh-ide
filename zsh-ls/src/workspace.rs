@@ -87,32 +87,52 @@ impl Workspace {
         &self.workspace_roots
     }
 
-    /// Adds and removes workspace roots, unloading dependencies that are no
-    /// longer covered by a workspace and scanning newly added roots.
-    pub fn workspace_folders_changed(
+    /// Applies workspace-root membership changes and unloads dependencies
+    /// under removed roots.
+    ///
+    /// Returns the roots that were not already present before the update.
+    pub fn update_workspace_folders(
         &mut self,
         added: impl IntoIterator<Item = Uri>,
         removed: impl IntoIterator<Item = Uri>,
-    ) {
+    ) -> Vec<Uri> {
         let added: Vec<Uri> = added.into_iter().collect();
         let removed: Vec<Uri> = removed.into_iter().collect();
 
-        self.apply_workspace_root_changes(&added, &removed);
-        let mut missing = self.unload_removed_dependencies(&removed);
-        let to_analyze = self.load_candidates_for_analysis(zsh_ish_uris_in_roots(&added));
+        let effective_added = self.apply_workspace_root_changes(&added, &removed);
+        let missing = self.unload_removed_dependencies(&removed);
+        self.analyze_missing_imports(missing);
+        self.prune_unreachable_dependencies();
+        effective_added
+    }
+
+    /// Scans all current workspace roots.
+    pub fn scan_workspace_roots(&mut self) {
+        let roots = self.workspace_roots.clone();
+        self.scan_workspace_roots_for(&roots);
+    }
+
+    /// Scans the supplied workspace roots without rescanning other roots.
+    pub fn scan_workspace_roots_for(&mut self, roots: &[Uri]) {
+        let mut missing = Vec::new();
+        let to_analyze = self.load_candidates_for_analysis(zsh_ish_uris_in_roots(roots));
         missing.extend(self.analyze_documents(to_analyze));
         self.analyze_missing_imports(missing);
         self.prune_unreachable_dependencies();
     }
 
-    /// Updates the root list for added and removed workspace folders.
-    fn apply_workspace_root_changes(&mut self, added: &[Uri], removed: &[Uri]) {
+    /// Updates the root list for added and removed workspace folders, returning
+    /// only the roots that were newly added.
+    fn apply_workspace_root_changes(&mut self, added: &[Uri], removed: &[Uri]) -> Vec<Uri> {
         self.workspace_roots.retain(|root| !removed.contains(root));
+        let mut effective_added = Vec::new();
         for root in added {
             if !self.workspace_roots.contains(root) {
                 self.workspace_roots.push(root.clone());
+                effective_added.push(root.clone());
             }
         }
+        effective_added
     }
 
     /// Unloads dependencies under removed roots that no workspace still covers.
@@ -145,15 +165,16 @@ impl Workspace {
     }
 
     /// Loads missing candidates from disk and returns those ready for analysis.
+    ///
+    /// Existing client documents are kept as-is but promoted to dependency
+    /// provenance so closing them can reload their workspace-backed contents.
     fn load_candidates_for_analysis(
         &mut self,
         candidates: impl IntoIterator<Item = Uri>,
     ) -> Vec<Uri> {
         let mut loaded = Vec::new();
         for candidate in candidates {
-            if self.documents.get(&candidate).is_none() {
-                self.documents.load(&candidate);
-            }
+            self.documents.load(&candidate);
             if self.documents.get(&candidate).is_some() {
                 loaded.push(candidate);
             }
@@ -161,32 +182,29 @@ impl Workspace {
         loaded
     }
 
-    /// Opens a document, scans zsh-ish workspace files, and analyzes the
-    /// resulting closure.
+    /// Opens a document, marks it as workspace-backed when applicable, and
+    /// analyzes its transitive import closure.
     pub fn open(&mut self, item: TextDocumentItem) {
         let uri = item.uri.clone();
+        let root_backed = uri.to_file_path().is_some_and(|path| {
+            is_zsh_ish_file(path.as_ref()) && self.path_is_in_workspace(path.as_ref())
+        });
         self.documents.open(item);
+        if root_backed {
+            self.documents.load(&uri);
+        }
 
-        let mut roots = vec![uri.clone()];
-        let candidates = self
-            .zsh_ish_workspace_uris()
-            .into_iter()
-            .filter(|candidate| candidate != &uri);
-        roots.extend(self.load_candidates_for_analysis(candidates));
-        let missing = self.analyze_documents(roots);
+        let missing = self.analyze_documents([uri]);
         self.analyze_missing_imports(missing);
         self.prune_unreachable_dependencies();
     }
 
     /// Reacts to watched-file events for zsh-ish files under workspace roots.
     ///
-    /// Deleting a client-open document keeps its contents and drops only its
-    /// dependency provenance.
+    /// Events are processed even when no client document is open so workspace
+    /// diagnostics stay current. Deleting a client-open document keeps its
+    /// contents and drops only its dependency provenance.
     pub fn watched_files_changed(&mut self, changes: impl IntoIterator<Item = FileEvent>) {
-        if self.documents.client_uris().is_empty() {
-            return;
-        }
-
         let mut to_analyze = Vec::new();
         let mut missing = Vec::new();
         for event in changes {
@@ -213,9 +231,7 @@ impl Workspace {
     ) {
         let FileEvent { uri, typ } = event;
         if typ == FileChangeType::CREATED {
-            if self.documents.get(&uri).is_none() {
-                self.documents.load(&uri);
-            }
+            self.documents.load(&uri);
             if self.documents.get(&uri).is_some() {
                 to_analyze.push(uri);
             }
@@ -235,11 +251,6 @@ impl Workspace {
         } else if typ == FileChangeType::DELETED {
             missing.extend(self.delete_document(&uri));
         }
-    }
-
-    /// Collects zsh-ish file URIs under all workspace roots.
-    fn zsh_ish_workspace_uris(&self) -> Vec<Uri> {
-        zsh_ish_uris_in_roots(&self.workspace_roots)
     }
 
     /// Whether `path` lies under one of the workspace roots.
@@ -288,10 +299,17 @@ impl Workspace {
 
     /// Closes a client document and refreshes the remaining documents.
     ///
-    /// A dependency-only document is left loaded and needs no refresh.
+    /// A closed `Both` document is reloaded from disk as a dependency by the
+    /// document store and must be re-analyzed explicitly, since it may not be
+    /// imported by any other document and therefore may not appear in the
+    /// missing-import list. A dependency-only document is left loaded.
     pub fn close(&mut self, uri: &Uri) {
         if self.documents.close(uri).is_some() {
-            let missing = self.analyses.close(uri);
+            let reloaded_as_dependency = self.documents.dependency_uris().contains(uri);
+            let mut missing = self.analyses.close(uri);
+            if reloaded_as_dependency {
+                missing.extend(self.analyze_documents([uri.clone()]));
+            }
             self.analyze_missing_imports(missing);
             self.prune_unreachable_dependencies();
         }
@@ -336,8 +354,8 @@ impl Workspace {
     }
 
     /// Removes dependency provenance for documents outside the weakly connected
-    /// import component containing an open document, and discards analyses of
-    /// unloaded dependencies.
+    /// import component containing an open document and outside workspace
+    /// roots, and discards analyses of unloaded dependencies.
     fn prune_unreachable_dependencies(&mut self) {
         if self.documents.is_empty() {
             return;
@@ -346,11 +364,16 @@ impl Workspace {
         let open_set: HashSet<Uri> = open.iter().cloned().collect();
         let graph = self.analyses.import_graph();
         let needed = graph.weakly_connected_from(&open);
-        let stale: Vec<Uri> = self
-            .documents
-            .dependency_uris()
+        let dependencies = self.documents.dependency_uris();
+        let stale: Vec<Uri> = dependencies
             .into_iter()
             .filter(|uri| {
+                let in_workspace = uri
+                    .to_file_path()
+                    .is_some_and(|path| self.path_is_in_workspace(path.as_ref()));
+                if in_workspace {
+                    return false;
+                }
                 !needed.contains(uri)
                     || (open_set.contains(uri) && graph.reachable_dependents_of([uri]).is_empty())
             })
@@ -373,6 +396,11 @@ impl Workspace {
     /// The symbols found for `uri`.
     pub fn symbols(&self, uri: &Uri) -> Option<Vec<DocumentSymbol>> {
         self.analyses.symbols(uri).map(|symbols| symbols.to_vec())
+    }
+
+    /// The URIs of all currently loaded documents, sorted by URI.
+    pub fn uris(&self) -> Vec<Uri> {
+        self.documents.uris()
     }
 
     /// The diagnostics found for `uri`.
@@ -823,7 +851,7 @@ mod tests {
     }
 
     #[test]
-    fn open_scans_workspace_and_prunes_only_disconnected_files() {
+    fn workspace_scan_loads_all_zsh_files_without_open_documents() {
         let dir = temp_dir("workspace-scan");
         let main_path = dir.join("main.zsh");
         let lib_path = dir.join("lib.zsh");
@@ -850,11 +878,13 @@ mod tests {
             Uri::from_file_path(&dir).expect("valid workspace root"),
         ]);
 
-        workspace.open(open_file(&main_path, main_text));
+        workspace.scan_workspace_roots();
 
+        assert!(workspace.documents.client_uris().is_empty());
+        assert!(workspace.symbols(&main_uri).is_some());
         assert!(workspace.symbols(&lib_uri).is_some());
         assert!(workspace.symbols(&ancestor_uri).is_some());
-        assert!(workspace.symbols(&unrelated_uri).is_none());
+        assert!(workspace.symbols(&unrelated_uri).is_some());
         assert!(workspace.symbols(&notes_uri).is_none());
 
         let references = workspace
@@ -876,7 +906,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_second_document_rescans_and_restores_its_component() {
+    fn opening_a_document_does_not_rescan_workspace_roots() {
         let dir = temp_dir("second-open");
         let a_path = dir.join("a.zsh");
         let b_path = dir.join("b.zsh");
@@ -899,6 +929,9 @@ mod tests {
         assert!(workspace.symbols(&c_uri).is_none());
 
         workspace.open(open_file(&b_path, b_text));
+        assert!(workspace.symbols(&c_uri).is_none());
+
+        workspace.scan_workspace_roots();
         assert!(workspace.symbols(&c_uri).is_some());
         let references = workspace
             .references(
@@ -1030,7 +1063,7 @@ mod tests {
     }
 
     #[test]
-    fn watched_deleted_file_closes_and_prunes_its_dependents() {
+    fn watched_deleted_file_keeps_its_workspace_sibling_loaded() {
         let dir = temp_dir("watched-delete");
         let main_path = dir.join("main.zsh");
         let lib_path = dir.join("lib.zsh");
@@ -1054,7 +1087,7 @@ mod tests {
         workspace.watched_files_changed([FileEvent::new(lib_uri.clone(), FileChangeType::DELETED)]);
 
         assert!(workspace.symbols(&lib_uri).is_none());
-        assert!(workspace.symbols(&leaf_uri).is_none());
+        assert!(workspace.symbols(&leaf_uri).is_some());
         assert!(workspace.symbols(&main_uri).is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1137,7 +1170,7 @@ mod tests {
         ]);
         workspace.open(open_file(&lib_path, "client=1\n"));
         assert_eq!(workspace.documents.client_uris(), [lib_uri.clone()]);
-        assert!(workspace.documents.dependency_uris().is_empty());
+        assert_eq!(workspace.documents.dependency_uris(), [lib_uri.clone()]);
 
         std::fs::remove_file(&lib_path).expect("lib file is removed");
         workspace.watched_files_changed([FileEvent::new(lib_uri.clone(), FileChangeType::DELETED)]);
@@ -1196,11 +1229,12 @@ mod tests {
         workspace.open(open_file(&main_path, main_text));
         assert!(workspace.symbols(&ancestor_uri).is_none());
 
-        workspace.workspace_folders_changed([root.clone()], []);
+        let added = workspace.update_workspace_folders([root.clone()], []);
+        workspace.scan_workspace_roots_for(&added);
 
         assert_eq!(workspace.workspace_roots(), [root]);
         assert!(workspace.symbols(&ancestor_uri).is_some());
-        assert!(workspace.symbols(&unrelated_uri).is_none());
+        assert!(workspace.symbols(&unrelated_uri).is_some());
         let references = workspace
             .references(
                 &main_uri,
@@ -1251,10 +1285,11 @@ mod tests {
 
         workspace.open(open_file(&main_path, main_text));
         workspace.open(open_file(&both_path, "from_client() { :; }\n"));
+        workspace.scan_workspace_roots();
         assert!(workspace.symbols(&ancestor_uri).is_some());
         assert!(workspace.documents.dependency_uris().contains(&both_uri));
 
-        workspace.workspace_folders_changed([], [root]);
+        workspace.update_workspace_folders([], [root]);
 
         assert!(workspace.workspace_roots().is_empty());
         assert!(workspace.symbols(&ancestor_uri).is_none());
@@ -1289,7 +1324,7 @@ mod tests {
         workspace.open(open_file(&main_path, main_text));
         assert!(workspace.documents.dependency_uris().contains(&lib_uri));
 
-        workspace.workspace_folders_changed([], [root]);
+        workspace.update_workspace_folders([], [root]);
 
         assert_eq!(workspace.workspace_roots(), [child_root]);
         assert!(workspace.symbols(&lib_uri).is_some());
@@ -1317,6 +1352,104 @@ mod tests {
         assert!(workspace.documents.client_uris().is_empty());
         assert!(workspace.documents.dependency_uris().is_empty());
         assert!(workspace.symbols(&lib_uri).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn workspace_scan_records_diagnostics_without_open_documents() {
+        let dir = temp_dir("scan-diagnostics");
+        let broken_path = dir.join("broken.zsh");
+        std::fs::write(&broken_path, "echo )\n").expect("broken file is written");
+        let broken_uri = Uri::from_file_path(&broken_path).expect("valid broken uri");
+        let mut workspace = Workspace::default();
+        workspace.set_workspace_roots(vec![
+            Uri::from_file_path(&dir).expect("valid workspace root"),
+        ]);
+
+        workspace.scan_workspace_roots();
+
+        assert!(workspace.documents.client_uris().is_empty());
+        assert_eq!(
+            workspace
+                .diagnostics(&broken_uri)
+                .expect("diagnostics recorded")
+                .len(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn closing_an_unimported_workspace_document_reloads_disk_contents() {
+        let dir = temp_dir("close-workspace-root");
+        let path = dir.join("main.zsh");
+        std::fs::write(&path, "echo )\n").expect("disk file is written");
+        let file_uri = Uri::from_file_path(&path).expect("valid file uri");
+        let mut workspace = Workspace::default();
+        workspace.set_workspace_roots(vec![
+            Uri::from_file_path(&dir).expect("valid workspace root"),
+        ]);
+        workspace.open(open_file(&path, "echo ok\n"));
+        assert_eq!(workspace.documents.client_uris(), [file_uri.clone()]);
+        assert_eq!(workspace.documents.dependency_uris(), [file_uri.clone()]);
+        assert!(
+            workspace
+                .diagnostics(&file_uri)
+                .expect("client diagnostics")
+                .is_empty()
+        );
+
+        workspace.close(&file_uri);
+
+        assert!(workspace.documents.client_uris().is_empty());
+        assert_eq!(workspace.documents.dependency_uris(), [file_uri.clone()]);
+        assert_eq!(
+            workspace
+                .diagnostics(&file_uri)
+                .expect("disk diagnostics")
+                .len(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn watched_events_update_workspace_without_open_documents() {
+        let dir = temp_dir("watched-no-open");
+        let path = dir.join("main.zsh");
+        let file_uri = Uri::from_file_path(&path).expect("valid file uri");
+        let mut workspace = Workspace::default();
+        workspace.set_workspace_roots(vec![
+            Uri::from_file_path(&dir).expect("valid workspace root"),
+        ]);
+
+        std::fs::write(&path, "echo )\n").expect("broken file is written");
+        workspace
+            .watched_files_changed([FileEvent::new(file_uri.clone(), FileChangeType::CREATED)]);
+        assert!(workspace.documents.client_uris().is_empty());
+        assert_eq!(
+            workspace
+                .diagnostics(&file_uri)
+                .expect("created file analyzed")
+                .len(),
+            1
+        );
+
+        std::fs::write(&path, "echo ok\n").expect("file is fixed");
+        workspace
+            .watched_files_changed([FileEvent::new(file_uri.clone(), FileChangeType::CHANGED)]);
+        assert!(
+            workspace
+                .diagnostics(&file_uri)
+                .expect("changed file reloaded")
+                .is_empty()
+        );
+
+        std::fs::remove_file(&path).expect("file is removed");
+        workspace
+            .watched_files_changed([FileEvent::new(file_uri.clone(), FileChangeType::DELETED)]);
+        assert!(workspace.symbols(&file_uri).is_none());
+        assert!(!workspace.documents.uris().contains(&file_uri));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -11,10 +11,10 @@ source ~/.zshrc
 source "$ZDOTDIR/.zshrc"
 
 # source: single-quoted relative path
-source './lib/helpers.zsh'
+source './folding.zsh'
 
 # source: the dot form
-. ./lib/completion.zsh
+. ./folding.zsh
 
 # source: `--` is not the symbol's name
 source -- "$HOME/.zshrc"

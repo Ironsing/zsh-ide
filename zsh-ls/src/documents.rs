@@ -156,20 +156,27 @@ impl DocumentStore {
 
     /// Closes a client document.
     ///
-    /// A `Client` or `Both` document is removed entirely and returned; if a
-    /// removed `Both` document is still imported, resolution reloads it from
-    /// disk as a dependency. A dependency-only document has no client
-    /// provenance and is left unchanged.
+    /// A `Client` document is removed entirely and returned. A `Both` document
+    /// is removed and immediately reloaded from disk as a `Dependency`, so its
+    /// workspace or import backing is retained; if the disk reload fails, it
+    /// stays removed. A dependency-only document has no client provenance and
+    /// is left unchanged.
     ///
-    /// Returns the removed document, or `None` if the URI was not client-open.
+    /// Returns the removed client document, or `None` if the URI was not
+    /// client-open.
     pub fn close(&mut self, uri: &Uri) -> Option<Document> {
-        if !self.documents.get(uri)?.provenance.has_client() {
+        let document = self.documents.get(uri)?;
+        if !document.provenance.has_client() {
             return None;
         }
+        let had_dependency = document.provenance.has_dependency();
 
         let removed = self.documents.remove(uri);
         if removed.is_some() {
             self.trace("didClose");
+        }
+        if had_dependency {
+            self.load(uri);
         }
         removed
     }
@@ -311,6 +318,13 @@ impl DocumentStore {
         }
     }
 
+    /// Returns the URIs of all loaded documents, sorted by URI.
+    pub fn uris(&self) -> Vec<Uri> {
+        let mut uris: Vec<Uri> = self.documents.keys().cloned().collect();
+        uris.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+        uris
+    }
+
     /// Returns the URIs of documents open in the client (`Client` or `Both`).
     pub fn client_uris(&self) -> Vec<Uri> {
         self.documents
@@ -415,6 +429,15 @@ mod tests {
         assert_eq!(doc.text, "echo a\n");
         assert_eq!(doc.version, 1);
         assert_eq!(doc.provenance, Provenance::Client);
+    }
+
+    #[test]
+    fn uris_lists_all_documents_sorted() {
+        let mut store = DocumentStore::default();
+        store.open(open_params("/tmp/b.zsh", 1, "echo b\n"));
+        store.open(open_params("/tmp/a.zsh", 1, "echo a\n"));
+
+        assert_eq!(store.uris(), [uri("/tmp/a.zsh"), uri("/tmp/b.zsh")]);
     }
 
     #[test]
@@ -714,7 +737,7 @@ mod tests {
     }
 
     #[test]
-    fn close_removes_a_both_document_entirely() {
+    fn close_reloads_a_both_document_as_a_dependency() {
         let (path, file_uri) = temp_file("close-both.zsh", "DEP=1\n");
         let mut store = DocumentStore::default();
         store.load(&file_uri).expect("dependency loaded");
@@ -725,12 +748,33 @@ mod tests {
             text: "CLIENT=1\n".to_string(),
         });
 
-        let removed = store.close(&file_uri).expect("both document removed");
+        let removed = store.close(&file_uri).expect("client copy removed");
         assert_eq!(removed.text, "CLIENT=1\n");
         assert_eq!(removed.provenance, Provenance::Both);
-        assert!(store.get(&file_uri).is_none());
+        let document = store.get(&file_uri).expect("dependency reloaded");
+        assert_eq!(document.text, "DEP=1\n");
+        assert_eq!(document.version, 0);
+        assert_eq!(document.provenance, Provenance::Dependency);
 
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn close_removes_a_both_document_when_disk_reload_fails() {
+        let (path, file_uri) = temp_file("close-both-missing.zsh", "DEP=1\n");
+        let mut store = DocumentStore::default();
+        store.load(&file_uri).expect("dependency loaded");
+        store.open(TextDocumentItem {
+            uri: file_uri.clone(),
+            language_id: "zsh".to_string(),
+            version: 4,
+            text: "CLIENT=1\n".to_string(),
+        });
+        std::fs::remove_file(&path).expect("temp file is removed");
+
+        let removed = store.close(&file_uri).expect("client copy removed");
+        assert_eq!(removed.text, "CLIENT=1\n");
+        assert!(store.get(&file_uri).is_none());
     }
 
     #[test]
