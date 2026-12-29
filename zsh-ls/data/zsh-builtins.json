@@ -1,0 +1,1035 @@
+{
+  "source": {
+    "project": "zsh",
+    "version": "5.9.3",
+    "tag": "zsh-5.9.3",
+    "paths": [
+      "Src/builtin.c",
+      "Src/Builtins/*.c"
+    ],
+    "url": "https://github.com/zsh-users/zsh/tree/zsh-5.9.3/Src",
+    "license": "Zsh license (MIT-like)"
+  },
+  "counts": {
+    "builtins": 75,
+    "with_flags": 46
+  },
+  "builtins": [
+    {
+      "name": ".",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": ":",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "[",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "alias",
+      "flags": {
+        "L": "none",
+        "g": "none",
+        "m": "none",
+        "r": "none",
+        "s": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "autoload",
+      "flags": {
+        "R": "none",
+        "T": "none",
+        "U": "none",
+        "W": "none",
+        "X": "none",
+        "d": "none",
+        "k": "none",
+        "m": "none",
+        "r": "none",
+        "t": "none",
+        "w": "none",
+        "z": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "bg",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "break",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "bye",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "cd",
+      "flags": {
+        "L": "none",
+        "P": "none",
+        "q": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "chdir",
+      "flags": {
+        "L": "none",
+        "P": "none",
+        "q": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "continue",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "declare",
+      "flags": {
+        "A": "none",
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "T": "none",
+        "U": "none",
+        "Z": "optional_numeric",
+        "a": "none",
+        "f": "none",
+        "g": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "k": "none",
+        "l": "none",
+        "m": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none",
+        "z": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "dirs",
+      "flags": {
+        "c": "none",
+        "l": "none",
+        "p": "none",
+        "v": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "disable",
+      "flags": {
+        "a": "none",
+        "f": "none",
+        "m": "none",
+        "p": "none",
+        "r": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "disown",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "echo",
+      "flags": {
+        "E": "none",
+        "e": "none",
+        "n": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "emulate",
+      "flags": {
+        "L": "none",
+        "R": "none",
+        "l": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "enable",
+      "flags": {
+        "a": "none",
+        "f": "none",
+        "m": "none",
+        "p": "none",
+        "r": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "eval",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "exit",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "export",
+      "flags": {
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "T": "none",
+        "U": "none",
+        "Z": "optional_numeric",
+        "a": "none",
+        "f": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "l": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "false",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "fc",
+      "flags": {
+        "A": "none",
+        "D": "none",
+        "E": "none",
+        "I": "none",
+        "L": "none",
+        "P": "none",
+        "R": "none",
+        "W": "none",
+        "a": "none",
+        "d": "none",
+        "e": "required",
+        "f": "none",
+        "i": "none",
+        "l": "none",
+        "m": "none",
+        "n": "none",
+        "p": "none",
+        "r": "none",
+        "s": "none",
+        "t": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "fg",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "float",
+      "flags": {
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "Z": "optional_numeric",
+        "g": "none",
+        "h": "none",
+        "l": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "functions",
+      "flags": {
+        "M": "none",
+        "T": "none",
+        "U": "none",
+        "W": "none",
+        "c": "none",
+        "k": "none",
+        "m": "none",
+        "s": "none",
+        "t": "none",
+        "u": "none",
+        "x": "required",
+        "z": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "getln",
+      "flags": {
+        "A": "none",
+        "E": "none",
+        "c": "none",
+        "e": "none",
+        "l": "none",
+        "n": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "getopts",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "hash",
+      "flags": {
+        "L": "none",
+        "d": "none",
+        "f": "none",
+        "m": "none",
+        "r": "none",
+        "v": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "history",
+      "flags": {
+        "D": "none",
+        "E": "none",
+        "L": "none",
+        "P": "none",
+        "a": "none",
+        "d": "none",
+        "f": "none",
+        "i": "none",
+        "m": "none",
+        "n": "none",
+        "p": "none",
+        "r": "none",
+        "t": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "integer",
+      "flags": {
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "Z": "optional_numeric",
+        "g": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "l": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "jobs",
+      "flags": {
+        "Z": "none",
+        "d": "none",
+        "l": "none",
+        "p": "none",
+        "r": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "kill",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "let",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "limit",
+      "flags": {
+        "h": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "local",
+      "flags": {
+        "A": "none",
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "T": "none",
+        "U": "none",
+        "Z": "optional_numeric",
+        "a": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "l": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "logout",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "popd",
+      "flags": {
+        "q": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "print",
+      "flags": {
+        "C": "required",
+        "D": "none",
+        "N": "none",
+        "O": "none",
+        "P": "none",
+        "R": "none",
+        "S": "none",
+        "X": "required",
+        "a": "none",
+        "b": "none",
+        "c": "none",
+        "f": "required",
+        "i": "none",
+        "l": "none",
+        "m": "none",
+        "n": "none",
+        "o": "none",
+        "p": "none",
+        "r": "none",
+        "s": "none",
+        "u": "required",
+        "v": "required",
+        "x": "required",
+        "z": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": true
+    },
+    {
+      "name": "printf",
+      "flags": {
+        "v": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "pushd",
+      "flags": {
+        "L": "none",
+        "P": "none",
+        "q": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": true,
+      "print_options": false
+    },
+    {
+      "name": "pushln",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "pwd",
+      "flags": {
+        "L": "none",
+        "P": "none",
+        "r": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "r",
+      "flags": {
+        "I": "none",
+        "L": "none",
+        "l": "none",
+        "n": "none",
+        "r": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "read",
+      "flags": {
+        "A": "none",
+        "E": "none",
+        "c": "none",
+        "d": "required",
+        "e": "none",
+        "k": "optional_numeric",
+        "l": "none",
+        "n": "none",
+        "p": "none",
+        "q": "none",
+        "r": "none",
+        "s": "none",
+        "t": "optional_numeric",
+        "u": "required",
+        "z": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "readonly",
+      "flags": {
+        "A": "none",
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "T": "none",
+        "U": "none",
+        "Z": "optional_numeric",
+        "a": "none",
+        "f": "none",
+        "g": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "l": "none",
+        "p": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "rehash",
+      "flags": {
+        "d": "none",
+        "f": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "return",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "sched",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "set",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "setopt",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "shift",
+      "flags": {
+        "p": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "source",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "suspend",
+      "flags": {
+        "f": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "test",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "times",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "trap",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "true",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "ttyctl",
+      "flags": {
+        "f": "none",
+        "u": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "type",
+      "flags": {
+        "S": "none",
+        "a": "none",
+        "f": "none",
+        "m": "none",
+        "p": "none",
+        "s": "none",
+        "w": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "typeset",
+      "flags": {
+        "A": "none",
+        "E": "optional_numeric",
+        "F": "optional_numeric",
+        "H": "none",
+        "L": "optional_numeric",
+        "R": "optional_numeric",
+        "T": "none",
+        "U": "none",
+        "Z": "optional_numeric",
+        "a": "none",
+        "f": "none",
+        "g": "none",
+        "h": "none",
+        "i": "optional_numeric",
+        "k": "none",
+        "l": "none",
+        "m": "none",
+        "p": "optional_numeric",
+        "r": "none",
+        "t": "none",
+        "u": "none",
+        "x": "none",
+        "z": "none"
+      },
+      "plus_options": true,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "ulimit",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "umask",
+      "flags": {
+        "S": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unalias",
+      "flags": {
+        "a": "none",
+        "m": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unfunction",
+      "flags": {
+        "m": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unhash",
+      "flags": {
+        "a": "none",
+        "d": "none",
+        "f": "none",
+        "m": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unlimit",
+      "flags": {
+        "h": "none",
+        "s": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unset",
+      "flags": {
+        "f": "none",
+        "m": "none",
+        "v": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "unsetopt",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "wait",
+      "flags": {},
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "whence",
+      "flags": {
+        "S": "none",
+        "a": "none",
+        "c": "none",
+        "f": "none",
+        "m": "none",
+        "p": "none",
+        "s": "none",
+        "v": "none",
+        "w": "none",
+        "x": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "where",
+      "flags": {
+        "S": "none",
+        "m": "none",
+        "p": "none",
+        "s": "none",
+        "w": "none",
+        "x": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "which",
+      "flags": {
+        "S": "none",
+        "a": "none",
+        "m": "none",
+        "p": "none",
+        "s": "none",
+        "w": "none",
+        "x": "required"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "zcompile",
+      "flags": {
+        "M": "none",
+        "R": "none",
+        "U": "none",
+        "a": "none",
+        "c": "none",
+        "k": "none",
+        "m": "none",
+        "t": "none",
+        "z": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    },
+    {
+      "name": "zmodload",
+      "flags": {
+        "A": "none",
+        "F": "none",
+        "I": "none",
+        "L": "none",
+        "P": "required",
+        "R": "none",
+        "a": "none",
+        "b": "none",
+        "c": "none",
+        "d": "none",
+        "e": "none",
+        "f": "none",
+        "i": "none",
+        "l": "none",
+        "m": "none",
+        "p": "none",
+        "s": "none",
+        "u": "none"
+      },
+      "plus_options": false,
+      "handles_options": false,
+      "skip_invalid_options": false,
+      "print_options": false
+    }
+  ]
+}

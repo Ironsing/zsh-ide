@@ -1,5 +1,6 @@
 //! Surfaces diagnostics found in a parsed zsh document.
 
+mod builtins;
 mod options;
 mod source;
 mod syntax;
@@ -12,6 +13,7 @@ use tree_sitter::Node;
 
 use crate::analysis::{AnalysisResults, DerivedAnalyzer, DocumentContext, TreeAnalyzer};
 
+use builtins::BuiltinDiagnosticsAnalyzer;
 use options::OptionDiagnosticsAnalyzer;
 use source::SourceDiagnosticsAnalyzer;
 use syntax::SyntaxDiagnosticsAnalyzer;
@@ -45,6 +47,7 @@ impl Default for DiagnosticsAnalyzer {
             tree: vec![
                 Box::new(SyntaxDiagnosticsAnalyzer::default()),
                 Box::new(OptionDiagnosticsAnalyzer::default()),
+                Box::new(BuiltinDiagnosticsAnalyzer::default()),
             ],
             derived: vec![
                 Box::new(SourceDiagnosticsAnalyzer::default()),
@@ -174,20 +177,26 @@ mod tests {
     #[test]
     fn results_combine_tree_and_derived_diagnostics_in_order() {
         let missing = unique_missing_path();
-        let text =
-            format!("foo() {{\n  local UNUSED=1\n  setopt bogus\n}}\necho )\nsource {missing}\n");
+        let text = format!(
+            "foo() {{\n  local UNUSED=1\n  setopt bogus\n  print -q\n}}\necho )\nsource {missing}\n"
+        );
         let expected_missing = format!("sourced file `{missing}` does not exist");
         let diagnostics = analyze(&text);
 
         assert_eq!(
             messages(&diagnostics.tree_results()),
-            ["unexpected `)`", "unknown option `bogus`"]
+            [
+                "unexpected `)`",
+                "unknown option `bogus`",
+                "unknown flag `-q` for `print`"
+            ]
         );
         assert_eq!(
             messages(&diagnostics.results()),
             [
                 "unexpected `)`",
                 "unknown option `bogus`",
+                "unknown flag `-q` for `print`",
                 expected_missing.as_str(),
                 "unused local variable `UNUSED`",
             ]

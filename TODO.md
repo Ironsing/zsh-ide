@@ -13,7 +13,6 @@
 
 ## Diagnostics
 
-- Unknown option flag to a zsh builtin
 - Construct needing `setopt extendedglob`
 - `autoload` / `compdef` target does not exist
 
