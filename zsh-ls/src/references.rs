@@ -16,9 +16,8 @@ mod local;
 mod resolver;
 
 pub use global::GlobalReferenceAnalyzer;
-pub use local::LocalReferenceAnalyzer;
-// Keeps the shared reference model reachable from the references module.
 pub use graph::ImportGraph;
 #[allow(unused_imports)]
 pub use helpers::*;
+pub use local::LocalReferenceAnalyzer;
 pub use resolver::GlobalReferenceResolver;

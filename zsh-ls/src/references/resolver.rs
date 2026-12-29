@@ -430,7 +430,7 @@ mod tests {
     use super::super::helpers::Extent;
     use super::resolve_import_uri;
     use super::*;
-    use crate::analysis::{Analyzer, DocumentContext};
+    use crate::analysis::{DocumentContext, TreeAnalyzer};
     use crate::paths::self_directory_path;
     use crate::references::GlobalReferenceAnalyzer;
 

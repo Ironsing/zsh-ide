@@ -168,6 +168,32 @@ pub struct ReferenceResults<'a> {
     pub unresolved: &'a [UnresolvedReference],
 }
 
+impl ReferenceResults<'_> {
+    /// An owned snapshot of every reference result field.
+    pub fn snapshot(&self) -> ReferenceSnapshot {
+        ReferenceSnapshot {
+            items: self.items.to_vec(),
+            imports: self.imports.to_vec(),
+            glob_imports: self.glob_imports.to_vec(),
+            unresolved: self.unresolved.to_vec(),
+        }
+    }
+}
+
+/// An owned snapshot of one document's finished reference results.
+#[allow(dead_code)] // The complete snapshot mirrors every ReferenceResults field.
+#[derive(Debug, Clone, Default)]
+pub struct ReferenceSnapshot {
+    /// Declared items and their document-local references.
+    pub items: Vec<ItemReferences>,
+    /// `source` / `.` commands found in the document.
+    pub imports: Vec<Import>,
+    /// Globs sourced through loops or direct `source` / `.` commands.
+    pub glob_imports: Vec<GlobImport>,
+    /// Reference occurrences with no declaration in this document.
+    pub unresolved: Vec<UnresolvedReference>,
+}
+
 /// Which namespace a name lives in. Commands (functions and aliases) and
 /// variables can share a spelling without being the same thing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -499,7 +525,7 @@ mod tests {
 
     use super::super::global::GlobalReferenceAnalyzer;
     use super::*;
-    use crate::analysis::{Analyzer, DocumentContext};
+    use crate::analysis::{DocumentContext, TreeAnalyzer};
 
     fn parse(text: &str) -> Tree {
         let mut parser = Parser::new();
@@ -610,5 +636,23 @@ mod tests {
                 location(extent((1, 6), (1, 9))),
             ]
         );
+    }
+
+    #[test]
+    fn snapshot_copies_every_reference_result_field() {
+        let text =
+            "FOO=1\necho $FOO\nsource ./lib.zsh\nfor f in ./lib/*.zsh; do source $f; done\nbar\n";
+        let analyzer = analyzer_of(text);
+        let results = analyzer.results();
+        let snapshot = results.snapshot();
+
+        assert_eq!(snapshot.items.as_slice(), results.items);
+        assert_eq!(snapshot.imports.as_slice(), results.imports);
+        assert_eq!(snapshot.glob_imports.as_slice(), results.glob_imports);
+        assert_eq!(snapshot.unresolved.as_slice(), results.unresolved);
+        assert!(!snapshot.items.is_empty());
+        assert!(!snapshot.imports.is_empty());
+        assert!(!snapshot.glob_imports.is_empty());
+        assert!(!snapshot.unresolved.is_empty());
     }
 }

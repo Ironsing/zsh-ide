@@ -7,9 +7,9 @@ use tower_lsp_server::ls_types::{Diagnostic, DiagnosticSeverity};
 use tree_sitter::Node;
 
 use crate::analysis::helpers::{arguments, command_name, node_range, node_text};
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 
-use super::DIAGNOSTIC_SOURCE;
+use super::{DIAGNOSTIC_SOURCE, TreeDiagnosticAnalyzer};
 
 /// All zsh option and option-alias names, embedded from the generated option data.
 static VALID_OPTION_NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
@@ -37,11 +37,6 @@ pub struct OptionDiagnosticsAnalyzer {
 }
 
 impl OptionDiagnosticsAnalyzer {
-    /// The option diagnostics found, in document order.
-    pub fn results(&self) -> &[Diagnostic] {
-        &self.diagnostics
-    }
-
     /// Reports `node` when it is a static option name that zsh does not know.
     fn report_if_unknown(&mut self, node: Node<'_>, text: &str) {
         let Some(name) = static_word(node, text) else {
@@ -119,7 +114,13 @@ impl OptionDiagnosticsAnalyzer {
     }
 }
 
-impl Analyzer for OptionDiagnosticsAnalyzer {
+impl TreeDiagnosticAnalyzer for OptionDiagnosticsAnalyzer {
+    fn results(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+}
+
+impl TreeAnalyzer for OptionDiagnosticsAnalyzer {
     fn reset(&mut self) {
         self.diagnostics.clear();
     }

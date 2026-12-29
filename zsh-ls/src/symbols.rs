@@ -15,7 +15,7 @@ use tree_sitter::Node;
 use crate::analysis::helpers::{
     arguments, command_name, node_prefix_range, node_range, node_text, operands, position,
 };
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 
 /// Command names that pull another file into the current shell.
 const SOURCE_COMMANDS: &[&str] = &["source", "."];
@@ -94,7 +94,7 @@ impl SymbolAnalyzer {
     }
 }
 
-impl Analyzer for SymbolAnalyzer {
+impl TreeAnalyzer for SymbolAnalyzer {
     fn reset(&mut self) {
         self.symbols.clear();
         self.claimed.clear();

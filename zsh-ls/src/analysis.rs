@@ -1,6 +1,6 @@
 //! Runs the document analyses over a parse tree.
 //!
-//! Per-node analyses are [`Analyzer`]s, which are passed each node of the tree
+//! Per-node analyses are [`TreeAnalyzer`]s, which are passed each node of the tree
 //! in document order. One traversal of the parse tree runs every analyzer.
 //! Analyses that need another analysis's completed results run afterward.
 
@@ -14,13 +14,11 @@ use tower_lsp_server::ls_types::{
 };
 use tree_sitter::{Node, Tree, TreeCursor};
 
-use crate::diagnostics::{
-    OptionDiagnosticsAnalyzer, SourceDiagnosticsAnalyzer, SyntaxDiagnosticsAnalyzer,
-    UnusedLocalDiagnosticsAnalyzer,
-};
+use crate::diagnostics::DiagnosticsAnalyzer;
 use crate::folding::FoldingAnalyzer;
 use crate::references::{
-    GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, LocalReferenceAnalyzer,
+    GlobalReferenceAnalyzer, GlobalReferenceResolver, ImportGraph, ItemReferences,
+    LocalReferenceAnalyzer, ReferenceSnapshot,
 };
 use crate::symbols::SymbolAnalyzer;
 
@@ -48,11 +46,32 @@ impl<'a> DocumentContext<'a> {
     }
 }
 
+/// The owned results of the tree analyses, available to derived analyses.
+///
+/// `diagnostics` contains only the diagnostics produced during the tree phase,
+/// not derived diagnostics.
+#[allow(dead_code)] // Some snapshot fields await derived analyses that consume them.
+#[derive(Debug, Clone, Default)]
+pub struct AnalysisResults {
+    pub folding: Vec<FoldingRange>,
+    pub symbols: Vec<DocumentSymbol>,
+    pub references: ReferenceSnapshot,
+    pub local_references: Vec<ItemReferences>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// An analysis that runs after all [`TreeAnalyzer`]s have finished,
+/// using their result for more analysis.
+pub trait DerivedAnalyzer {
+    /// Rebuilds all derived results from the completed tree results.
+    fn derive(&mut self, results: &AnalysisResults);
+}
+
 /// An analysis that is fed the nodes of one document's tree, in document order.
 ///
 /// The convention is to read an analyzer's findings through a single public method
 /// named `results`.
-pub trait Analyzer {
+pub trait TreeAnalyzer {
     /// Drops everything learned from the previous tree.
     fn reset(&mut self);
 
@@ -70,10 +89,7 @@ struct DocumentAnalyses {
     symbols: SymbolAnalyzer,
     references: GlobalReferenceAnalyzer,
     local_references: LocalReferenceAnalyzer,
-    syntax_diagnostics: SyntaxDiagnosticsAnalyzer,
-    option_diagnostics: OptionDiagnosticsAnalyzer,
-    source_diagnostics: SourceDiagnosticsAnalyzer,
-    unused_local_diagnostics: UnusedLocalDiagnosticsAnalyzer,
+    diagnostics: DiagnosticsAnalyzer,
 }
 
 /// Maintains the language server's in-memory representation of analysis. Documentes are indexed by URI.
@@ -93,13 +109,12 @@ impl AnalysisStore {
         let context = DocumentContext::new(uri, text);
 
         {
-            let mut analyzers: [&mut dyn Analyzer; 6] = [
+            let mut analyzers: [&mut dyn TreeAnalyzer; 5] = [
                 &mut analyses.folding,
                 &mut analyses.symbols,
                 &mut analyses.references,
                 &mut analyses.local_references,
-                &mut analyses.syntax_diagnostics,
-                &mut analyses.option_diagnostics,
+                &mut analyses.diagnostics,
             ];
             for analyzer in analyzers.iter_mut() {
                 analyzer.reset();
@@ -108,12 +123,14 @@ impl AnalysisStore {
             run(tree, &context, &mut analyzers);
         }
 
-        analyses
-            .unused_local_diagnostics
-            .update(analyses.local_references.results());
-        analyses
-            .source_diagnostics
-            .update(analyses.references.results().imports);
+        let results = AnalysisResults {
+            folding: analyses.folding.results().to_vec(),
+            symbols: analyses.symbols.results().to_vec(),
+            references: analyses.references.results().snapshot(),
+            local_references: analyses.local_references.results().to_vec(),
+            diagnostics: analyses.diagnostics.tree_results(),
+        };
+        analyses.diagnostics.derive(&results);
 
         self.resolver.update(uri, analyses.references.results())
     }
@@ -151,13 +168,9 @@ impl AnalysisStore {
 
     /// The diagnostics found for `uri`.
     pub fn diagnostics(&self, uri: &Uri) -> Option<Vec<Diagnostic>> {
-        self.documents.get(uri).map(|analyses| {
-            let mut diagnostics = analyses.syntax_diagnostics.results().to_vec();
-            diagnostics.extend_from_slice(analyses.option_diagnostics.results());
-            diagnostics.extend_from_slice(analyses.source_diagnostics.results());
-            diagnostics.extend_from_slice(analyses.unused_local_diagnostics.results());
-            diagnostics
-        })
+        self.documents
+            .get(uri)
+            .map(|analyses| analyses.diagnostics.results())
     }
 
     /// The resolved reference locations for the item at `position` in `uri`.
@@ -226,7 +239,7 @@ impl AnalysisStore {
 }
 
 /// Runs every analyzer over the tree, one node at a time.
-pub fn run(tree: &Tree, context: &DocumentContext<'_>, analyzers: &mut [&mut dyn Analyzer]) {
+pub fn run(tree: &Tree, context: &DocumentContext<'_>, analyzers: &mut [&mut dyn TreeAnalyzer]) {
     let mut cursor = tree.walk();
     visit(&mut cursor, context, analyzers);
 }
@@ -235,7 +248,7 @@ pub fn run(tree: &Tree, context: &DocumentContext<'_>, analyzers: &mut [&mut dyn
 fn visit(
     cursor: &mut TreeCursor<'_>,
     context: &DocumentContext<'_>,
-    analyzers: &mut [&mut dyn Analyzer],
+    analyzers: &mut [&mut dyn TreeAnalyzer],
 ) {
     let node = cursor.node();
     for analyzer in analyzers.iter_mut() {
@@ -279,7 +292,7 @@ mod tests {
         events: Vec<String>,
     }
 
-    impl Analyzer for RecordingAnalyzer {
+    impl TreeAnalyzer for RecordingAnalyzer {
         fn reset(&mut self) {
             self.events.clear();
         }

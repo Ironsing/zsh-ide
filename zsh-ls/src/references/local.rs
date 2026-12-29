@@ -6,7 +6,7 @@ use tower_lsp_server::ls_types::{Location, Position, Uri};
 use tree_sitter::Node;
 
 use crate::analysis::helpers::node_text;
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 
 use super::helpers::{
     Declaration, Extent, ItemReferences, Namespace, Reference, assignment_name,
@@ -137,7 +137,7 @@ impl LocalReferenceAnalyzer {
     }
 }
 
-impl Analyzer for LocalReferenceAnalyzer {
+impl TreeAnalyzer for LocalReferenceAnalyzer {
     fn reset(&mut self) {
         self.scopes.clear();
         self.references.clear();

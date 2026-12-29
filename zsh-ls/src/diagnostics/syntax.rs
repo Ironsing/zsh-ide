@@ -4,9 +4,9 @@ use tower_lsp_server::ls_types::{Diagnostic, DiagnosticSeverity, Range};
 use tree_sitter::Node;
 
 use crate::analysis::helpers::{node_range, node_text, position};
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 
-use super::DIAGNOSTIC_SOURCE;
+use super::{DIAGNOSTIC_SOURCE, TreeDiagnosticAnalyzer};
 
 /// Message used when an error node does not look like a single token.
 const GENERIC_MESSAGE: &str = "syntax error";
@@ -29,11 +29,6 @@ pub struct SyntaxDiagnosticsAnalyzer {
 }
 
 impl SyntaxDiagnosticsAnalyzer {
-    /// The syntax diagnostics found, in document order.
-    pub fn results(&self) -> &[Diagnostic] {
-        &self.diagnostics
-    }
-
     /// Emits a diagnostic for `node` unless it is an outer `ERROR` wrapping a
     /// nested `ERROR`, in which case the nested node is the innermost one.
     fn leave_error(&mut self, node: Node<'_>, context: &DocumentContext<'_>) {
@@ -67,7 +62,13 @@ impl SyntaxDiagnosticsAnalyzer {
     }
 }
 
-impl Analyzer for SyntaxDiagnosticsAnalyzer {
+impl TreeDiagnosticAnalyzer for SyntaxDiagnosticsAnalyzer {
+    fn results(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+}
+
+impl TreeAnalyzer for SyntaxDiagnosticsAnalyzer {
     fn reset(&mut self) {
         self.diagnostics.clear();
         self.error_frames.clear();

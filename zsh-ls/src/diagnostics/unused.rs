@@ -2,9 +2,9 @@
 
 use tower_lsp_server::ls_types::{Diagnostic, DiagnosticSeverity};
 
-use crate::references::ItemReferences;
+use crate::analysis::{AnalysisResults, DerivedAnalyzer};
 
-use super::DIAGNOSTIC_SOURCE;
+use super::{DIAGNOSTIC_SOURCE, DerivedDiagnosticAnalyzer};
 
 /// Collects the unused-local diagnostics of one document.
 #[derive(Debug, Default)]
@@ -12,16 +12,20 @@ pub struct UnusedLocalDiagnosticsAnalyzer {
     diagnostics: Vec<Diagnostic>,
 }
 
-impl UnusedLocalDiagnosticsAnalyzer {
-    /// The unused-local diagnostics found, in declaration order.
-    pub fn results(&self) -> &[Diagnostic] {
+impl DerivedDiagnosticAnalyzer for UnusedLocalDiagnosticsAnalyzer {
+    fn results(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
+}
 
-    /// Rebuilds the diagnostics from the local-variable references.
-    pub fn update(&mut self, references: &[ItemReferences]) {
+impl DerivedAnalyzer for UnusedLocalDiagnosticsAnalyzer {
+    fn derive(&mut self, results: &AnalysisResults) {
         self.diagnostics.clear();
-        for item in references.iter().filter(|item| item.refs.is_empty()) {
+        for item in results
+            .local_references
+            .iter()
+            .filter(|item| item.refs.is_empty())
+        {
             self.diagnostics.push(Diagnostic {
                 range: item.declaration.name.into(),
                 severity: Some(DiagnosticSeverity::WARNING),
@@ -36,7 +40,7 @@ impl UnusedLocalDiagnosticsAnalyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::references::{Declaration, Extent, Namespace, Reference};
+    use crate::references::{Declaration, Extent, ItemReferences, Namespace, Reference};
     use tower_lsp_server::ls_types::{Position, Range, Uri};
 
     fn uri() -> Uri {
@@ -64,10 +68,18 @@ mod tests {
         }
     }
 
+    fn derive_items(analyzer: &mut UnusedLocalDiagnosticsAnalyzer, items: Vec<ItemReferences>) {
+        let results = AnalysisResults {
+            local_references: items,
+            ..Default::default()
+        };
+        analyzer.derive(&results);
+    }
+
     #[test]
     fn unused_local_emits_warning_on_declaration_name() {
         let mut analyzer = UnusedLocalDiagnosticsAnalyzer::default();
-        analyzer.update(&[item("UNUSED", 8, false)]);
+        derive_items(&mut analyzer, vec![item("UNUSED", 8, false)]);
 
         assert_eq!(analyzer.results().len(), 1);
         let diagnostic = &analyzer.results()[0];
@@ -86,7 +98,7 @@ mod tests {
     #[test]
     fn referenced_local_emits_no_diagnostic() {
         let mut analyzer = UnusedLocalDiagnosticsAnalyzer::default();
-        analyzer.update(&[item("USED", 8, true)]);
+        derive_items(&mut analyzer, vec![item("USED", 8, true)]);
 
         assert!(analyzer.results().is_empty());
     }
@@ -94,7 +106,10 @@ mod tests {
     #[test]
     fn only_unused_locals_are_reported() {
         let mut analyzer = UnusedLocalDiagnosticsAnalyzer::default();
-        analyzer.update(&[item("USED", 8, true), item("UNUSED", 20, false)]);
+        derive_items(
+            &mut analyzer,
+            vec![item("USED", 8, true), item("UNUSED", 20, false)],
+        );
 
         let messages: Vec<&str> = analyzer
             .results()
@@ -105,10 +120,10 @@ mod tests {
     }
 
     #[test]
-    fn update_clears_previous_results() {
+    fn derive_clears_previous_results() {
         let mut analyzer = UnusedLocalDiagnosticsAnalyzer::default();
-        analyzer.update(&[item("UNUSED", 8, false)]);
-        analyzer.update(&[item("USED", 8, true)]);
+        derive_items(&mut analyzer, vec![item("UNUSED", 8, false)]);
+        derive_items(&mut analyzer, vec![item("USED", 8, true)]);
 
         assert!(analyzer.results().is_empty());
     }

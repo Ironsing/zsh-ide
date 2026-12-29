@@ -8,7 +8,7 @@ use tower_lsp_server::ls_types::Uri;
 use tree_sitter::Node;
 
 use crate::analysis::helpers::{node_text, operands};
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 use crate::paths::{literal_path, self_directory_path};
 
 use super::helpers::{
@@ -737,7 +737,7 @@ fn raw_mentions_variable(raw: &str, variable: &str) -> bool {
     })
 }
 
-impl Analyzer for GlobalReferenceAnalyzer {
+impl TreeAnalyzer for GlobalReferenceAnalyzer {
     fn reset(&mut self) {
         self.declarations.clear();
         self.occurrences.clear();
@@ -943,7 +943,7 @@ mod tests {
     use tree_sitter::{Parser, Tree};
 
     use super::*;
-    use crate::analysis::{Analyzer, DocumentContext};
+    use crate::analysis::{DocumentContext, TreeAnalyzer};
 
     fn parse(text: &str) -> Tree {
         let mut parser = Parser::new();

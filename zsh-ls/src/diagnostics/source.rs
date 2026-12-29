@@ -2,10 +2,10 @@
 
 use tower_lsp_server::ls_types::{Diagnostic, DiagnosticSeverity};
 
+use crate::analysis::{AnalysisResults, DerivedAnalyzer};
 use crate::paths::resolve_source_path;
-use crate::references::Import;
 
-use super::DIAGNOSTIC_SOURCE;
+use super::{DIAGNOSTIC_SOURCE, DerivedDiagnosticAnalyzer};
 
 /// Collects the missing-source diagnostics of one document.
 #[derive(Debug, Default)]
@@ -13,16 +13,16 @@ pub struct SourceDiagnosticsAnalyzer {
     diagnostics: Vec<Diagnostic>,
 }
 
-impl SourceDiagnosticsAnalyzer {
-    /// The missing-source diagnostics found, in source-command order.
-    pub fn results(&self) -> &[Diagnostic] {
+impl DerivedDiagnosticAnalyzer for SourceDiagnosticsAnalyzer {
+    fn results(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
+}
 
-    /// Rebuilds the diagnostics from the document's imports.
-    pub fn update(&mut self, imports: &[Import]) {
+impl DerivedAnalyzer for SourceDiagnosticsAnalyzer {
+    fn derive(&mut self, results: &AnalysisResults) {
         self.diagnostics.clear();
-        for import in imports {
+        for import in &results.references.imports {
             let Some(source) = import.uri.to_file_path() else {
                 continue;
             };
@@ -52,7 +52,7 @@ mod tests {
     use tower_lsp_server::ls_types::{Position, Range, Uri};
 
     use super::*;
-    use crate::references::{Extent, ImportPath};
+    use crate::references::{Extent, Import, ImportPath, ReferenceSnapshot};
 
     fn uri() -> Uri {
         "file:///tmp/a.zsh".parse().expect("valid uri")
@@ -72,6 +72,17 @@ mod tests {
         }
     }
 
+    fn derive_imports(analyzer: &mut SourceDiagnosticsAnalyzer, imports: Vec<Import>) {
+        let results = AnalysisResults {
+            references: ReferenceSnapshot {
+                imports,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        analyzer.derive(&results);
+    }
+
     fn unique_missing_path() -> String {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -89,7 +100,7 @@ mod tests {
     fn missing_source_emits_warning_on_operand() {
         let mut analyzer = SourceDiagnosticsAnalyzer::default();
         let missing = unique_missing_path();
-        analyzer.update(&[import(&missing, 7)]);
+        derive_imports(&mut analyzer, vec![import(&missing, 7)]);
 
         assert_eq!(analyzer.results().len(), 1);
         let diagnostic = &analyzer.results()[0];
@@ -113,7 +124,7 @@ mod tests {
         let existing = std::env::current_exe().expect("current executable exists");
         let existing = existing.to_string_lossy().into_owned();
         let mut analyzer = SourceDiagnosticsAnalyzer::default();
-        analyzer.update(&[import(&existing, 7)]);
+        derive_imports(&mut analyzer, vec![import(&existing, 7)]);
 
         assert!(analyzer.results().is_empty());
     }
@@ -121,21 +132,24 @@ mod tests {
     #[test]
     fn dynamic_and_glob_sources_are_skipped() {
         let mut analyzer = SourceDiagnosticsAnalyzer::default();
-        analyzer.update(&[
-            import("$UNKNOWN/lib.zsh", 7),
-            import("./lib/*.zsh", 7),
-            import("${0:A:h}/$name.zsh", 7),
-        ]);
+        derive_imports(
+            &mut analyzer,
+            vec![
+                import("$UNKNOWN/lib.zsh", 7),
+                import("./lib/*.zsh", 7),
+                import("${0:A:h}/$name.zsh", 7),
+            ],
+        );
 
         assert!(analyzer.results().is_empty());
     }
 
     #[test]
-    fn update_clears_previous_results() {
+    fn derive_clears_previous_results() {
         let mut analyzer = SourceDiagnosticsAnalyzer::default();
         let missing = unique_missing_path();
-        analyzer.update(&[import(&missing, 7)]);
-        analyzer.update(&[]);
+        derive_imports(&mut analyzer, vec![import(&missing, 7)]);
+        derive_imports(&mut analyzer, Vec::new());
 
         assert!(analyzer.results().is_empty());
     }

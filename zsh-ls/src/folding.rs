@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use tower_lsp_server::ls_types::FoldingRange;
 use tree_sitter::Node;
 
-use crate::analysis::{Analyzer, DocumentContext};
+use crate::analysis::{DocumentContext, TreeAnalyzer};
 
 /// tree-sitter-zsh node kinds that should produce a folding range.
 /// Every entry maps directly onto a construct in the grammar.
@@ -47,7 +47,7 @@ impl FoldingAnalyzer {
     }
 }
 
-impl Analyzer for FoldingAnalyzer {
+impl TreeAnalyzer for FoldingAnalyzer {
     fn reset(&mut self) {
         self.ranges.clear();
         self.seen.clear();
