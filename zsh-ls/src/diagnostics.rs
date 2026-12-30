@@ -34,7 +34,8 @@ trait DerivedDiagnosticAnalyzer: DerivedAnalyzer + Debug + Send + Sync {
     fn results(&self) -> &[Diagnostic];
 }
 
-/// Runs all individual diagnostics and exposes them as one result list.
+/// A composite that runs all individual diagnostics and exposes them
+/// as one result list.
 #[derive(Debug)]
 pub struct DiagnosticsAnalyzer {
     tree: Vec<Box<dyn TreeDiagnosticAnalyzer>>,
