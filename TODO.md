@@ -11,17 +11,6 @@
 - Builtin names
 - Builtin flags (`print -`, `read -`, ...)
 
-## Diagnostics
-
-- Construct needing `setopt extendedglob`
-- `autoload` / `compdef` target does not exist
-
-### Only if diagnostics go fast
-
-- Referenced but never assigned variable
-- `cd` without failure check
-- `rm` with a variable operand that may be empty
-
 ## Hover
 
 - Function definition + signature + comment block
@@ -35,3 +24,13 @@
 ### Only if hover goes fast
 
 - Command resolution (what a command resolves to: function / alias / builtin / `$PATH` path)
+
+## Potential/deferred diagnostics
+
+Because they're more niche than the already-implemented five.
+
+- Construct needing `setopt extendedglob`
+- `autoload` / `compdef` target does not exist
+- Referenced but never assigned variable
+- `cd` without failure check
+- `rm` with a variable operand that may be empty
